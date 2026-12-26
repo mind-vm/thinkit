@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopsql"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopsql"
 )
 
 // cmdSessions inspects and prunes the session database: what is stored,

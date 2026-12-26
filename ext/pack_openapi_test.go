@@ -11,8 +11,8 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 const petStoreSpec = `{

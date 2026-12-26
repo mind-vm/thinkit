@@ -1,4 +1,4 @@
-# Working in thinking-core
+# Working in thinkit
 
 A Go engine for LLM agents that think by writing JavaScript. The README's
 package list is the map; this file is the part the code does not tell you.
@@ -141,7 +141,7 @@ with no API key. Use `expect` when a terminal is needed.
 ## Before you finish
 
 `gofmt -l .`, `go vet ./...`, and `go test -race ./...` all clean — that is
-what runs locally before a PR (CI builds, and tests only `workflow`; the full list is in
+what runs locally before a PR (CI only builds; the full list is in
 README, Contributing). Cross-compile if you touched anything platform-specific; the
 build tags in `ext/pack_exec_*.go` are invisible to a host-only build.
 

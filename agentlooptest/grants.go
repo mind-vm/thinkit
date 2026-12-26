@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // GrantStoreHarness configures GrantStoreContract for one implementation.

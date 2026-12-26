@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // DefaultCapabilities is the general-purpose bundle most agents want:

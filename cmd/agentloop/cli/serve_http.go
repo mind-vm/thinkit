@@ -15,9 +15,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopsql"
-	"github.com/mind-vm/thinking-core/agentrun"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopsql"
+	"github.com/mind-vm/thinkit/agentrun"
 )
 
 // serve_http.go is the HTTP face of `agentloop serve`: runs started over POST,

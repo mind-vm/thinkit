@@ -12,7 +12,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/mind-vm/thinking-core/agentloop"
+	"github.com/mind-vm/thinkit/agentloop"
 )
 
 // cmdRun executes exactly one turn and exits with a code describing how

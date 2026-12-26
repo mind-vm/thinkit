@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopmem"
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/llm/tape"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopmem"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/llm/tape"
 )
 
 func TestChannelToolRunsANativeCall(t *testing.T) {

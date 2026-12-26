@@ -1,6 +1,6 @@
 {
   "listen": "0.0.0.0:8080",
-  "store": "/data/thinking-core.db",
+  "store": "/data/thinkit.db",
   "tokenEnv": "THINKING_CORE_TOKEN",
   "maxIterations": 20,
   "policy": {

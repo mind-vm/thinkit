@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 func rs(runID, typ, content string, args any) RunStep {

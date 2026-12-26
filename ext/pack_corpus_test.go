@@ -3,8 +3,8 @@ package ext_test
 import (
 	"testing"
 
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // --- documentSearch ---

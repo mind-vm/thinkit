@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopsql"
-	"github.com/mind-vm/thinking-core/agentrun"
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopsql"
+	"github.com/mind-vm/thinkit/agentrun"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 // --- config ---------------------------------------------------------------
@@ -33,7 +33,7 @@ func TestParseServeConfigDefaults(t *testing.T) {
 	if cfg.Listen != "127.0.0.1:8080" || cfg.TokenEnv != "THINKING_CORE_TOKEN" {
 		t.Errorf("defaults = %+v", cfg)
 	}
-	if cfg.Store != filepath.Join("/etc/tc", "thinking-core.db") {
+	if cfg.Store != filepath.Join("/etc/tc", "thinkit.db") {
 		t.Errorf("a relative store resolves against the config's directory, got %s", cfg.Store)
 	}
 	if len(cfg.Capabilities) == 0 {

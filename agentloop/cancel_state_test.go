@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 func loopWith(cfg agentloop.Config, codes ...string) (agentloop.Loop, *fakeLLM) {

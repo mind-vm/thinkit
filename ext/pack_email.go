@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // EmailPack exposes a synchronous `sendEmail({to, subject, body})`

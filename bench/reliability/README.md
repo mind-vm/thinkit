@@ -1,13 +1,13 @@
 # bench/reliability — step 1: how reliable is each way of acting?
 
-thinking-core lets a model act by writing JavaScript, and carries data
+thinkit lets a model act by writing JavaScript, and carries data
 between scripts in a global `state` ([ADR-0004](../../docs/adr/0004-code-as-action.md),
 [ADR-0017](../../docs/adr/0017-scripts-keep-data-in-state.md)). Both records say
 the choice was never measured against the alternatives. This package
 measures the mechanics on ten small tasks, each probing one property, so that
 only the mechanics can fail; it compares six ways of acting, not two.
 [The bench one level up](../README.md) is the larger test: retrieve → join →
-compute over a CRM, billing and usage, thinking-core against tool calling.
+compute over a CRM, billing and usage, thinkit against tool calling.
 
 ## The arms
 
@@ -22,7 +22,7 @@ reaches the next step differs.
 | A-script | one JavaScript block per reply | nothing; only what it logged is in the conversation |
 | B-main | a block defining `function main(s) { … return s }` | what `main` returned; its shape is shown |
 | C-state | a plain script (the library's protocol today) | the global `state`; its shape is shown |
-| D-data | a plain script over a global `data` | `data`; its *values* are shown each turn (the first thinking-core) |
+| D-data | a plain script over a global `data` | `data`; its *values* are shown each turn (the first thinkit) |
 | E-tools | native tool calls | every tool result, in the conversation |
 | L-loop | C through the real `agentloop` | as C, plus the library's guards (error hints, elision, held answers) |
 

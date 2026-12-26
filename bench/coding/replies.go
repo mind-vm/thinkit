@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/llm/tape"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/llm/tape"
 )
 
 // ReplyKind is what the loop would do with a recorded reply today.

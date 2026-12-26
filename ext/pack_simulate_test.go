@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 func simulated(t *testing.T, st *sandbox.SimState, packs ...sandbox.Pack) *sandbox.Sandbox {

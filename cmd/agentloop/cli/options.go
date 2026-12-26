@@ -17,15 +17,15 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopmem"
-	"github.com/mind-vm/thinking-core/agentloopsql"
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/llm/tape"
-	"github.com/mind-vm/thinking-core/projectctx"
-	"github.com/mind-vm/thinking-core/sandbox"
-	"github.com/mind-vm/thinking-core/skills"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopmem"
+	"github.com/mind-vm/thinkit/agentloopsql"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/llm/tape"
+	"github.com/mind-vm/thinkit/projectctx"
+	"github.com/mind-vm/thinkit/sandbox"
+	"github.com/mind-vm/thinkit/skills"
 )
 
 // options is one invocation's resolved configuration. Every field maps

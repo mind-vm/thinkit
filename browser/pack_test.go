@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/thinking-core/browser"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/browser"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // fakeDriver records every call as a "method:arg" line so a test can

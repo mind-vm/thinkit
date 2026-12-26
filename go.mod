@@ -1,4 +1,4 @@
-module github.com/mind-vm/thinking-core
+module github.com/mind-vm/thinkit
 
 go 1.26.0
 

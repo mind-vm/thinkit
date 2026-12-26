@@ -2,12 +2,12 @@ package cli
 
 import (
 	"context"
-	"github.com/mind-vm/thinking-core/ext"
+	"github.com/mind-vm/thinkit/ext"
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // askSandbox builds the CLI's capability slice around p and returns a

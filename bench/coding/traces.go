@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/thinking-core/bench/trace"
-	"github.com/mind-vm/thinking-core/llm/tape"
+	"github.com/mind-vm/thinkit/bench/trace"
+	"github.com/mind-vm/thinkit/llm/tape"
 )
 
 // WriteTraces renders every unsolved run of the measurement in dir as

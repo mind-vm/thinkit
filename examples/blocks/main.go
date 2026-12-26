@@ -27,12 +27,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopmem"
-	"github.com/mind-vm/thinking-core/agentrun"
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopmem"
+	"github.com/mind-vm/thinkit/agentrun"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // guidance names where the numbers live. The pack's default says "data a

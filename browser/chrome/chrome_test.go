@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/thinking-core/browser"
-	"github.com/mind-vm/thinking-core/browser/chrome"
+	"github.com/mind-vm/thinkit/browser"
+	"github.com/mind-vm/thinkit/browser/chrome"
 )
 
 // Chrome must satisfy the Driver seam. This assertion is the reason the

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 // StepTypeSummary marks a compaction checkpoint in a session's step

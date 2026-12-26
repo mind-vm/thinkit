@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // A script that must wait for a person, or for an hour to pass, ends its Act

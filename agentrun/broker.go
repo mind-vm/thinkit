@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // broker.go is the human-in-the-loop transport for the sandbox's ask().

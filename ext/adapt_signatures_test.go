@@ -6,9 +6,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // agentloop.ReplyAdapter places a native tool call's named arguments by the

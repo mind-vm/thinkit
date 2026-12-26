@@ -23,7 +23,7 @@
 package agentrun
 
 import (
-	"github.com/mind-vm/thinking-core/agentloop"
+	"github.com/mind-vm/thinkit/agentloop"
 )
 
 // Event is one thing that happened during a run, as it reaches a client.

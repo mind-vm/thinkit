@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // maxSleep caps browser.sleep(). A script that wants to wait longer

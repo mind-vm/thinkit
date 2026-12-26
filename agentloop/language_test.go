@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // toy is a language of four statements, each a line: "print X", "keep X"

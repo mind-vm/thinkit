@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/thinking-core/bench/coding"
+	"github.com/mind-vm/thinkit/bench/coding"
 )
 
 func TestLoadTasksReadsBothFormats(t *testing.T) {
@@ -100,7 +100,7 @@ func js(code string) string { return "```javascript\n" + code + "\n```" }
 func buildAgent(t *testing.T) string {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "agentloop")
-	cmd := exec.Command("go", "build", "-o", bin, "github.com/mind-vm/thinking-core/cmd/agentloop")
+	cmd := exec.Command("go", "build", "-o", bin, "github.com/mind-vm/thinkit/cmd/agentloop")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build agentloop: %v\n%s", err, out)
 	}

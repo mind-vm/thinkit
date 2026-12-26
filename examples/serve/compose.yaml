@@ -1,4 +1,4 @@
-# thinking-core as a sidecar next to your backend.
+# thinkit as a sidecar next to your backend.
 #
 #   cp example.env .env     # then fill in the values; .env is never committed
 #   docker compose up
@@ -11,20 +11,20 @@ services:
     # http://backend (see urlAllowPrefixes and the openapi baseURL in config.json).
     image: nginx:alpine
 
-  thinking-core:
+  thinkit:
     # Built from the repo root; swap for a published image when there is one.
     build:
       context: ../..
       # target: alpine   # when you add stdio MCP servers
     env_file: .env       # THINKING_CORE_TOKEN, OPENAI_API_KEY (+ OPENAI_BASE_URL, OPENAI_CHAT_MODEL)
     volumes:
-      - ./config.json:/etc/thinking-core/config.json:ro
-      - ./orders.yaml:/etc/thinking-core/orders.yaml:ro
-      - thinking-core-data:/data
+      - ./config.json:/etc/thinkit/config.json:ro
+      - ./orders.yaml:/etc/thinkit/orders.yaml:ro
+      - thinkit-data:/data
     ports:
-      # Loopback only on the host; other containers use thinking-core:8080.
+      # Loopback only on the host; other containers use thinkit:8080.
       - "127.0.0.1:8080:8080"
     depends_on: [backend]
 
 volumes:
-  thinking-core-data:
+  thinkit-data:

@@ -4,10 +4,10 @@ import (
 	"os"
 	"slices"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // networkCapabilities are the capabilities --no-network removes.

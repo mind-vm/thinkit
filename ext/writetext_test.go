@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/ext"
+	"github.com/mind-vm/thinkit/ext"
 )
 
 // JavaScript makes text of anything, so a slip in a script used to overwrite

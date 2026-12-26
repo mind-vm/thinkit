@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 // staleCodeMarker replaces the body of an already-executed script in the

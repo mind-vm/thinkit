@@ -6,7 +6,7 @@
 // SDK (ADR-0018). Everything else is the shared cli package; this file only
 // supplies the one thing the root build leaves nil.
 //
-//	go install github.com/mind-vm/thinking-core/ext/mcp/cmd/agentloop@latest
+//	go install github.com/mind-vm/thinkit/ext/mcp/cmd/agentloop@latest
 //	agentloop --mcp 'fs=npx -y @modelcontextprotocol/server-filesystem /tmp' "list /tmp"
 package main
 
@@ -15,9 +15,9 @@ import (
 	"io"
 	"os"
 
-	"github.com/mind-vm/thinking-core/cmd/agentloop/cli"
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/ext/mcp"
+	"github.com/mind-vm/thinkit/cmd/agentloop/cli"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/ext/mcp"
 )
 
 func main() {

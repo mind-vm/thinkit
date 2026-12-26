@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 // The text is a user turn after the result, it stays in the history of the

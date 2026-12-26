@@ -31,13 +31,13 @@ import (
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopmem"
-	"github.com/mind-vm/thinking-core/agentrun"
-	"github.com/mind-vm/thinking-core/examples/blocks-tabler/view"
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopmem"
+	"github.com/mind-vm/thinkit/agentrun"
+	"github.com/mind-vm/thinkit/examples/blocks-tabler/view"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 //go:embed static

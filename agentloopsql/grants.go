@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // grantSchema is applied alongside the main schema.

@@ -10,7 +10,7 @@ import (
 )
 
 // Tool is one fixture backend operation, defined once and handed to both
-// agents: the baseline as an OpenAI function tool, thinking-core as an
+// agents: the baseline as an OpenAI function tool, thinkit as an
 // MCP-style tool behind ext.MCPPack. Same name, same one-line
 // description, same JSON Schema, same handler — the only thing that
 // differs between the two sides is how the model reaches it, which is
@@ -18,7 +18,7 @@ import (
 //
 // Description is one line on purpose: ext.MCPPack puts only the first
 // line in the TypeScript declaration, and the baseline would otherwise
-// be told more about the return shape than thinking-core is.
+// be told more about the return shape than thinkit is.
 type Tool struct {
 	Name        string
 	Description string

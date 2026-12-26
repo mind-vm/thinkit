@@ -9,7 +9,7 @@ import (
 
 	"github.com/mind-vm/goja"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // WorkspaceOptions tunes WorkspacePack. The zero value is usable: every

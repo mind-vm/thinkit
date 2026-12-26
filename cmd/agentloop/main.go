@@ -5,7 +5,7 @@ package main
 import (
 	"os"
 
-	"github.com/mind-vm/thinking-core/cmd/agentloop/cli"
+	"github.com/mind-vm/thinkit/cmd/agentloop/cli"
 )
 
 func main() {

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 func script(code string) llm.CompletionResponse {

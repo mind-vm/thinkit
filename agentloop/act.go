@@ -12,7 +12,7 @@ import (
 
 	"go.opentelemetry.io/otel/codes"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // act runs the script the last step stored and writes what came of it: the

@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // A suspended script runs again from the top, often in another process, and

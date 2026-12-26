@@ -54,7 +54,7 @@ func Page(examples []string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<link rel=\"stylesheet\" href=\"/static/app.css\"></head><body><div class=\"page\"><header class=\"navbar navbar-expand-md d-print-none\"><div class=\"container-xl\"><div class=\"navbar-brand gap-2\"><span>thinking-core</span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<link rel=\"stylesheet\" href=\"/static/app.css\"></head><body><div class=\"page\"><header class=\"navbar navbar-expand-md d-print-none\"><div class=\"container-xl\"><div class=\"navbar-brand gap-2\"><span>thinkit</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

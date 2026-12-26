@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // execAt builds a sandbox with the exec pack rooted at a temp directory.

@@ -13,7 +13,7 @@ import (
 
 	"github.com/mind-vm/goja"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // ExecOptions tunes ExecPack. The zero value is usable.

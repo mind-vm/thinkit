@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/browser"
-	"github.com/mind-vm/thinking-core/browser/chrome"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/browser"
+	"github.com/mind-vm/thinkit/browser/chrome"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // findChrome returns a Chrome binary to test against, or "" when the

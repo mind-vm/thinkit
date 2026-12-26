@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 // scriptStreamer turns the argument deltas of a native call into

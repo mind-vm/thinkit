@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // TestSecretPack_ReturnsValue confirms the bare global secret(name)

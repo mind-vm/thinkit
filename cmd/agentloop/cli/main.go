@@ -30,7 +30,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/mind-vm/thinking-core/ext"
+	"github.com/mind-vm/thinkit/ext"
 )
 
 // MCPSpec is one --mcp flag, parsed: a server name and either a command

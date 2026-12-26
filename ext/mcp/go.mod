@@ -1,10 +1,10 @@
-module github.com/mind-vm/thinking-core/ext/mcp
+module github.com/mind-vm/thinkit/ext/mcp
 
 go 1.26.0
 
-require github.com/mind-vm/thinking-core v0.10.0
+require github.com/mind-vm/thinkit v0.0.0
 
-require github.com/dop251/goja v0.0.0-20260820211235-95a30dcd3fa5 // indirect
+require github.com/mind-vm/goja v0.0.0-20261225082531-4cd37de490d8 // indirect
 
 require (
 	github.com/JohannesKaufmann/dom v0.3.1 // indirect
@@ -45,3 +45,5 @@ require (
 	modernc.org/memory v1.11.0 // indirect
 	modernc.org/sqlite v1.57.0 // indirect
 )
+
+replace github.com/mind-vm/thinkit => ../..

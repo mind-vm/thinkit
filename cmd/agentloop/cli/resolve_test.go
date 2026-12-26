@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 func approvalSuspension(t *testing.T, question string) sandbox.Suspension {

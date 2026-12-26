@@ -7,7 +7,7 @@ import (
 
 	"github.com/mind-vm/goja"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // TestSanitizeErrorForModel_RealGojaThrow runs the shape a pack actually

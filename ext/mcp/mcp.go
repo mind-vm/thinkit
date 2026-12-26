@@ -28,7 +28,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/mind-vm/thinking-core/ext"
+	"github.com/mind-vm/thinkit/ext"
 )
 
 // Session is a connected MCP client. It implements ext.MCPSession.

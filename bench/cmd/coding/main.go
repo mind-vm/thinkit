@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/thinking-core/bench/coding"
+	"github.com/mind-vm/thinkit/bench/coding"
 )
 
 func main() {

@@ -15,10 +15,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopmem"
-	"github.com/mind-vm/thinking-core/agentrun"
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopmem"
+	"github.com/mind-vm/thinkit/agentrun"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 // scriptedModel is an OpenAI-wire endpoint that answers each completion

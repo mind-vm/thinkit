@@ -2,16 +2,16 @@ package cli
 
 import (
 	"context"
-	"github.com/mind-vm/thinking-core/ext"
+	"github.com/mind-vm/thinkit/ext"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopmem"
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopmem"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 // codingRun drives the CLI's own capabilities and answer check over a

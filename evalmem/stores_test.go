@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/eval"
-	"github.com/mind-vm/thinking-core/evalmem"
+	"github.com/mind-vm/thinkit/eval"
+	"github.com/mind-vm/thinkit/evalmem"
 )
 
 func TestInMemoryStore_SuiteCaseRunRoundTrip(t *testing.T) {

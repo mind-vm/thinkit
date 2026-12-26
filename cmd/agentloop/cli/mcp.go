@@ -8,9 +8,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // mcpFlag collects every --mcp occurrence; the flag is repeatable.
@@ -70,7 +70,7 @@ func (o *options) resolveMCP() error {
 	}
 	if len(o.mcpSpecs) > 0 && hooks.OpenMCP == nil {
 		return errors.New("--mcp needs a build with MCP support: this agentloop does not link the MCP SDK (ADR-0018). " +
-			"Install github.com/mind-vm/thinking-core/ext/mcp/cmd/agentloop instead")
+			"Install github.com/mind-vm/thinkit/ext/mcp/cmd/agentloop instead")
 	}
 	for _, name := range splitList(o.allowMCP) {
 		if !seen[name] {

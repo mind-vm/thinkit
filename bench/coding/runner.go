@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mind-vm/thinking-core/llm/tape"
+	"github.com/mind-vm/thinkit/llm/tape"
 )
 
 // Config is one measurement.

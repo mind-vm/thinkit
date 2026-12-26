@@ -3,7 +3,7 @@ package view
 import (
 	"encoding/json"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // AskQuestion is sandbox's question as it crosses the wire; its json tags

@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // fakeMCP is an MCPSession over a map of canned results.

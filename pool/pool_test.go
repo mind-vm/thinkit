@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/pool"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/pool"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // fakeBuilder is an agentloop.SandboxBuilder that counts Build calls and

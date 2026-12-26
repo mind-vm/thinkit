@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentrun"
+	"github.com/mind-vm/thinkit/agentrun"
 )
 
 // noFlush is a ResponseWriter that cannot stream.

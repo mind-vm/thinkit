@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/ext"
+	"github.com/mind-vm/thinkit/ext"
 )
 
 func stubOpener(context.Context, MCPSpec) (ext.MCPSession, io.Closer, error) {

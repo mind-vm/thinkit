@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // An arm is one way of letting the model act. A–D are code arms that differ

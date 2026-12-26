@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopmem"
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopmem"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 func scriptCheckLoop(check func(string) error, steps *agentloopmem.StepStore, resps ...llm.CompletionResponse) agentloop.Loop {

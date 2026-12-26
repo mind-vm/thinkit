@@ -8,10 +8,10 @@ import (
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentrun"
-	"github.com/mind-vm/thinking-core/examples/blocks-tabler/view"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentrun"
+	"github.com/mind-vm/thinkit/examples/blocks-tabler/view"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // chartSeq names every chart drawn by this process. Process-wide rather

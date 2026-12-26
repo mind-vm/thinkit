@@ -6,8 +6,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // PackName is the sandbox pack (and agentloop Capability) the retrieval

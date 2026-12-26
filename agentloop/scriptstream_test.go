@@ -3,7 +3,7 @@ package agentloop
 import (
 	"testing"
 
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 func streamed(deltas ...llm.ToolCallDelta) (text string, chunks int) {

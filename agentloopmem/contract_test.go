@@ -3,9 +3,9 @@ package agentloopmem_test
 import (
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopmem"
-	"github.com/mind-vm/thinking-core/agentlooptest"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopmem"
+	"github.com/mind-vm/thinkit/agentlooptest"
 )
 
 // TestStepStore_Contract runs the shared StepStore conformance harness

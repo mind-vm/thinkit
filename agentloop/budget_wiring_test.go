@@ -7,8 +7,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 // seedBulkHistory writes prior turns large enough that a small budget

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 const clockAndDice = "log(JSON.stringify([Date.now(), Math.random(), Math.random()]))"

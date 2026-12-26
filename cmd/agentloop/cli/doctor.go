@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/projectctx"
-	"github.com/mind-vm/thinking-core/skills"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/projectctx"
+	"github.com/mind-vm/thinkit/skills"
 )
 
 // cmdDoctor reports what this invocation would be configured with, and

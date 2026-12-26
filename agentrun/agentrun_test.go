@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentrun"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentrun"
 )
 
 // The wire is camelCase throughout, and the loop's summary is not; a client

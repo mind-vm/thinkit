@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // Under RequireReadBeforeWrite an edit of a file the run has not read is

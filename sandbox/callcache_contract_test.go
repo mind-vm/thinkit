@@ -3,8 +3,8 @@ package sandbox_test
 import (
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentlooptest"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentlooptest"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 func TestMemoryCallCache_Contract(t *testing.T) {

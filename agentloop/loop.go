@@ -37,7 +37,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // Scope is the tenant boundary a run executes under. Every capability's

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/sandbox"
-	"github.com/mind-vm/thinking-core/skills"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/sandbox"
+	"github.com/mind-vm/thinkit/skills"
 )
 
 // buildSandbox wires discovered skills through the same builder an

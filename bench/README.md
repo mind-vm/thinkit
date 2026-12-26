@@ -10,7 +10,7 @@ wrong answer), and ADR-0004 says so: "not on a comparison". This package
 is that comparison, made repeatable across tasks and models.
 
 Results: [docs/bench/02-retrieve-join-compute.md](../docs/bench/02-retrieve-join-compute.md)
-(2026-11-29, six cheap models: thinking-core 97% right, tool calling 46%).
+(2026-11-29, six cheap models: thinkit 97% right, tool calling 46%).
 
 Step 1 came first and has numbers: [`reliability/`](reliability/README.md)
 measures the mechanics on ten small tasks under six ways of acting —
@@ -29,7 +29,7 @@ OpenAI-wire endpoint and model:
 
 | agent | how it acts |
 |---|---|
-| `thinking-core` | `agentloop.Loop` with its default prompts. The backends are reachable as `require('mcp/data')` through `ext.MCPPack`, the shipped way to give the loop someone else's tools. The model writes JavaScript; rows stay in the sandbox; it sees the shape of `state` and what it `log()`s. |
+| `thinkit` | `agentloop.Loop` with its default prompts. The backends are reachable as `require('mcp/data')` through `ext.MCPPack`, the shipped way to give the loop someone else's tools. The model writes JavaScript; rows stay in the sandbox; it sees the shape of `state` and what it `log()`s. |
 | `tool-calling` | The plain native function-calling loop: the same tools in `tools`, the model answers with `tool_calls` (parallel calls taken as emitted), each result goes back as JSON in a `tool` message, the run ends on the first reply without tool calls. Tool errors go back to the model so it can retry; transient HTTP errors are retried; nothing is truncated. |
 
 Three more agents isolate *why* (`-agents script,state,data`). They are
@@ -41,8 +41,8 @@ how data carries between scripts differs:
 | agent | what carries to the next script |
 |---|---|
 | `script` | nothing; only what a script logged is in the conversation |
-| `state` | the global `state`, shown as its shape — the library's protocol without the library; the control for the other two, and against `thinking-core` the measure of what the loop adds |
-| `data` | a global `data` object, shown with its values every turn, as the first thinking-core did; the large results here are where it should part from `state` |
+| `state` | the global `state`, shown as its shape — the library's protocol without the library; the control for the other two, and against `thinkit` the measure of what the loop adds |
+| `data` | a global `data` object, shown with its values every turn, as the first thinkit did; the large results here are where it should part from `state` |
 
 Two more separate the language from the channel (`-agents js-tool,js-tool-answer`,
 [results](../docs/bench/03-action-channel.md)): the same scripts in the same
@@ -123,7 +123,7 @@ go run ./bench/cmd/bench \
 
 Flags: `-models` (comma-separated, default `$OPENAI_CHAT_MODEL`),
 `-base-url` (default `$OPENAI_BASE_URL`, else OpenAI), `-reps` (3),
-`-seed` (1), `-tasks` (subset by id), `-agents` (`thinking-core`,
+`-seed` (1), `-tasks` (subset by id), `-agents` (`thinkit`,
 `tool-calling`), `-max-turns` (20), `-timeout` (10m per run),
 `-parallel` (1). Results are appended to `results.jsonl` as they
 complete, so an interrupted run keeps what it paid for; `summary.md` is
@@ -131,7 +131,7 @@ written at the end. Run order interleaves the agents, so a provider that
 gets slower or flakier over the run affects both alike.
 
 A run of all 8 tasks costs, per model and repetition, very roughly
-50–100k prompt tokens on the thinking-core side and 250–400k on the
+50–100k prompt tokens on the thinkit side and 250–400k on the
 baseline side, whose prompts re-send every row fetched so far on every
 turn. Try one task with `-reps 1` first.
 
@@ -140,7 +140,7 @@ turn. Try one task with `-reps 1` first.
 - **Accuracy first, then tokens.** A cheaper wrong answer is not a win.
   Compare tokens and turns between agents on the tasks both got right
   (the per-task table).
-- **Look at `lookup`.** If thinking-core wins the control, something
+- **Look at `lookup`.** If thinkit wins the control, something
   other than the mechanism is being measured (a prompt difference, a
   metering bug).
 - **Variance.** Three repetitions show whether a difference is stable;
@@ -152,10 +152,10 @@ turn. Try one task with `-reps 1` first.
 
 ## Threats to validity
 
-- **Prompt quality on both sides.** thinking-core uses its tuned default
+- **Prompt quality on both sides.** thinkit uses its tuned default
   prompts; the baseline uses a short persona and the provider's own
   tool-calling training. A better baseline system prompt (or a worse
-  thinking-core one) moves the numbers. The persona is shared to keep
+  thinkit one) moves the numbers. The persona is shared to keep
   this as small as possible, and both prompts are in the code to read.
 - **Model choice.** Providers optimise hard for native tool calling, and
   some small models are weak at writing JavaScript. Results for one model

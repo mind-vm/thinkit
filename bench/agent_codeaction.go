@@ -5,14 +5,14 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopmem"
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopmem"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
-// CodeAction is the thinking-core side: an agentloop.Loop whose only
+// CodeAction is the thinkit side: an agentloop.Loop whose only
 // action is a JavaScript script, with the fixture tools reachable as
 // require('mcp/data') through ext.MCPPack — the path a library user
 // takes to give the loop someone else's tools, so what is measured is
@@ -24,7 +24,7 @@ type CodeAction struct {
 	Endpoint Endpoint
 }
 
-func (CodeAction) Name() string { return "thinking-core" }
+func (CodeAction) Name() string { return "thinkit" }
 
 func (a CodeAction) Run(ctx context.Context, model string, d *Data, task Task) Outcome {
 	client, err := llm.NewOpenAI(llm.Config{

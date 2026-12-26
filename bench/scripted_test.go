@@ -13,7 +13,7 @@ import (
 // scripted is an OpenAI-wire endpoint that plays a model for both agents
 // on two tasks, with no API key and no network. A request carrying
 // `tools` is the baseline and gets tool_calls; one without is
-// thinking-core and gets a ```javascript block over SSE. The replies are
+// thinkit and gets a ```javascript block over SSE. The replies are
 // computed from the conversation so far — the tool results and the
 // script output the agent sent back — so a test passing proves the data
 // actually flowed through each agent's loop, not that a canned answer
@@ -89,7 +89,7 @@ func (s *scripted) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !req.Stream {
-		s.t.Errorf("thinking-core sent a non-streaming request")
+		s.t.Errorf("thinkit sent a non-streaming request")
 	}
 	reply := s.codeAction(user, assistantTurns, userTurns, wrong)
 	usage["completion_tokens"] = len(reply) / 4
@@ -197,7 +197,7 @@ func asSlice(v any) []any {
 	return s
 }
 
-// codeAction plays the thinking-core model. overdue_de takes two
+// codeAction plays the thinkit model. overdue_de takes two
 // scripts so the carry through `state` between turns is exercised: the
 // first fetches and logs, the second computes from state alone.
 func (s *scripted) codeAction(user string, turn int, userTurns string, wrong bool) string {
@@ -275,8 +275,8 @@ func TestBothAgentsAgainstScriptedEndpoint(t *testing.T) {
 	// script pages inside one turn.
 	type key struct{ task, agent string }
 	wantTurns := map[key]int{
-		{"lookup", "thinking-core"}: 1, {"lookup", "tool-calling"}: 2,
-		{"overdue_de", "thinking-core"}: 2, {"overdue_de", "tool-calling"}: 3,
+		{"lookup", "thinkit"}: 1, {"lookup", "tool-calling"}: 2,
+		{"overdue_de", "thinkit"}: 2, {"overdue_de", "tool-calling"}: 3,
 	}
 	tokens := map[key]int{}
 	for _, r := range results {
@@ -300,16 +300,16 @@ func TestBothAgentsAgainstScriptedEndpoint(t *testing.T) {
 	}
 	// The mechanism the benchmark measures, visible even with a scripted
 	// model: on the join, the baseline's prompt carries every row it
-	// fetched, thinking-core's carries a shape digest and a log line.
-	if tc, bl := tokens[key{"overdue_de", "thinking-core"}], tokens[key{"overdue_de", "tool-calling"}]; tc >= bl {
-		t.Errorf("overdue_de prompt tokens: thinking-core %d >= tool-calling %d", tc, bl)
+	// fetched, thinkit's carries a shape digest and a log line.
+	if tc, bl := tokens[key{"overdue_de", "thinkit"}], tokens[key{"overdue_de", "tool-calling"}]; tc >= bl {
+		t.Errorf("overdue_de prompt tokens: thinkit %d >= tool-calling %d", tc, bl)
 	}
 
 	var b strings.Builder
 	if err := WriteSummary(&b, "scripted", results); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"## scripted\n", "## scripted-wrong\n", "| thinking-core | 4/4 | 100% |", "| tool-calling | 0/4 | 0% |"} {
+	for _, want := range []string{"## scripted\n", "## scripted-wrong\n", "| thinkit | 4/4 | 100% |", "| tool-calling | 0/4 | 0% |"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("summary lacks %q:\n%s", want, b.String())
 		}

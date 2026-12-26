@@ -21,7 +21,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mind-vm/thinking-core/bench/reliability"
+	"github.com/mind-vm/thinkit/bench/reliability"
 )
 
 // models are the ones under test, EU-hosted with zero data retention, at

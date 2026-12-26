@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Persona is the one domain sentence both agents get: thinking-core as
+// Persona is the one domain sentence both agents get: thinkit as
 // its session persona, the baseline as its system prompt. Everything
 // else each side is told is that side's own idiomatic protocol.
 const Persona = "You answer questions about a software company's customers, billing and product usage, using the data tools available to you. " +

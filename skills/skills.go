@@ -31,9 +31,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/projectctx"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/projectctx"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // FileName is the file that defines a skill inside its directory.

@@ -51,7 +51,7 @@ func TaskByID(tasks []Task, id string) (Task, bool) {
 
 // taskLookup is the honest control: one tool call answers it, nothing is
 // joined, and code-as-action can only add overhead. A harness that shows
-// thinking-core winning here too would be measuring something else.
+// thinkit winning here too would be measuring something else.
 func taskLookup(d *Data) Task {
 	c, _ := d.Customer("C0042")
 	return Task{

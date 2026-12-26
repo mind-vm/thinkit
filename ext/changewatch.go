@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // ChangeWatch remembers which files changed after the last command ran. The

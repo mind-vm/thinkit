@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/thinking-core/bench"
-	"github.com/mind-vm/thinking-core/bench/trace"
+	"github.com/mind-vm/thinkit/bench"
+	"github.com/mind-vm/thinkit/bench/trace"
 )
 
 func main() {
@@ -35,7 +35,7 @@ func run() error {
 	reps := flag.Int("reps", 3, "repetitions per (task, agent, model)")
 	seed := flag.Uint64("seed", 1, "fixture seed; the same seed gives the same data and answers")
 	tasks := flag.String("tasks", "", "comma-separated task ids (default all; see -list)")
-	agents := flag.String("agents", "thinking-core,tool-calling", "comma-separated agents to run: thinking-core, tool-calling, js-tool and js-tool-answer (scripts over the native tool channel), and the bare code arms script, state, data")
+	agents := flag.String("agents", "thinkit,tool-calling", "comma-separated agents to run: thinkit, tool-calling, js-tool and js-tool-answer (scripts over the native tool channel), and the bare code arms script, state, data")
 	out := flag.String("out", "", "results directory (required unless -list)")
 	maxTurns := flag.Int("max-turns", 20, "LLM round-trip cap per run, for both agents")
 	timeout := flag.Duration("timeout", 10*time.Minute, "wall-time cap per run")
@@ -80,7 +80,7 @@ func run() error {
 	var agentList []bench.Agent
 	for _, name := range split(*agents) {
 		switch name {
-		case "thinking-core":
+		case "thinkit":
 			agentList = append(agentList, bench.CodeAction{Endpoint: ep})
 		case "tool-calling":
 			agentList = append(agentList, bench.ToolCalling{Endpoint: ep})
@@ -89,7 +89,7 @@ func run() error {
 		case "script", "state", "data":
 			agentList = append(agentList, bench.CodeBare{Endpoint: ep, Arm: name})
 		default:
-			return fmt.Errorf("unknown agent %q (thinking-core, tool-calling, js-tool, js-tool-answer, %s)", name, strings.Join(bench.BareAgents, ", "))
+			return fmt.Errorf("unknown agent %q (thinkit, tool-calling, js-tool, js-tool-answer, %s)", name, strings.Join(bench.BareAgents, ", "))
 		}
 	}
 
@@ -130,7 +130,7 @@ func run() error {
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	if err := bench.WriteSummary(f, "thinking-core bench: "+*baseURL, results); err != nil {
+	if err := bench.WriteSummary(f, "thinkit bench: "+*baseURL, results); err != nil {
 		return err
 	}
 	ff, err := os.Create(filepath.Join(*out, "failures.md"))

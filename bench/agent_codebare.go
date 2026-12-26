@@ -4,14 +4,14 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/mind-vm/thinking-core/bench/reliability"
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/bench/reliability"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // CodeBare is a code-as-action agent without the agentloop around it: the
 // driver of bench/reliability over this bench's tools, reached the same
-// way as thinking-core reaches them (require('mcp/data') through
+// way as thinkit reaches them (require('mcp/data') through
 // ext.MCPPack), with the same persona and turn cap. Arm picks how data
 // carries between scripts:
 //
@@ -19,13 +19,13 @@ import (
 //     conversation (bench/reliability's arm A).
 //   - "state": the global state carries and its shape is shown — the
 //     library's protocol without the library (arm C). It is the control:
-//     against thinking-core it measures what the loop adds, against the
+//     against thinkit it measures what the loop adds, against the
 //     other two what the carry does.
 //   - "data": a global data object carries and its values are shown each
-//     turn, as the first thinking-core did (arm D). Where the results are
+//     turn, as the first thinkit did (arm D). Where the results are
 //     large, this is where it should part from state.
 //
-// The thinking-core and tool-calling agents are unchanged by it.
+// The thinkit and tool-calling agents are unchanged by it.
 type CodeBare struct {
 	Endpoint Endpoint
 	Arm      string // "script", "state" or "data"
@@ -56,7 +56,7 @@ func (a CodeBare) Run(ctx context.Context, model string, d *Data, task Task) Out
 		return Outcome{Err: err}
 	}
 	sb := sandbox.New(sandbox.RequirePack(), p)
-	// The policy thinking-core states too: it allows the read-only tools.
+	// The policy thinkit states too: it allows the read-only tools.
 	sb.SetPolicy(sandbox.DefaultPolicy{})
 
 	chat := &reliability.Chat{BaseURL: a.Endpoint.BaseURL, APIKey: a.Endpoint.APIKey, HTTP: a.Endpoint.HTTPClient}

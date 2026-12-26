@@ -109,7 +109,7 @@ function App() {
       <AppShell.Header px="lg">
         <Group h="100%" justify="space-between">
           <Group gap="xs">
-            <Title order={4}>thinking-core</Title>
+            <Title order={4}>thinkit</Title>
             <Badge variant="light">blocks demo</Badge>
           </Group>
           <Text size="xs" c="dimmed">The agent writes JavaScript; ext.BlocksPack turns its results into these blocks.</Text>

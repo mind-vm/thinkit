@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
+	"github.com/mind-vm/thinkit/agentloop"
 )
 
 // SessionStoreHarness configures the SessionStoreContract for a

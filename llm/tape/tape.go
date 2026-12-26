@@ -29,7 +29,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 // Entry is one line of a tape. The JSON names are the file format, kept

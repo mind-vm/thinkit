@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/redact"
+	"github.com/mind-vm/thinkit/redact"
 )
 
 func TestRedactor_NilSafe(t *testing.T) {

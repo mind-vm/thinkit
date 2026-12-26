@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // The workspace in a simulation is a virtual file system over SimState: a

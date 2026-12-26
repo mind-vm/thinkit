@@ -1,10 +1,10 @@
-# thinking-core
+# thinkit
 
 A small Go engine for LLM agents that think by writing JavaScript instead of
 calling named tools. (Its loop package is `agentloop`, which was also the
 repository's name until 2026-10.)
 
-Each turn the model emits one fenced ` ```javascript ` block. thinking-core
+Each turn the model emits one fenced ` ```javascript ` block. thinkit
 executes it in a sandboxed [goja](https://github.com/dop251/goja) runtime.
 The script keeps data by assigning to the persistent `state` object; state
 is threaded into the next turn — full fidelity, server-side, never
@@ -12,7 +12,7 @@ re-serialised into the prompt. The model sees only its own `log()` output plus a
 digest of what it kept. A run finishes when the script calls `answer(result)`.
 
 ```bash
-go get github.com/mind-vm/thinking-core
+go get github.com/mind-vm/thinkit
 ```
 
 This return-threading design keeps the prompt small even for many-step
@@ -82,7 +82,7 @@ is kept verbatim) and large data never appears in the context window twice.
   `OpenAPIPack`) a parsed spec, same decoupling the core packs use, so
   this package stays free of any mail/secrets/search-backend/HTTP-client/MCP
   dependency of its own. The MCP client is a *separate module*,
-  `github.com/mind-vm/thinking-core/ext/mcp`, which also builds the
+  `github.com/mind-vm/thinkit/ext/mcp`, which also builds the
   `agentloop` binary that has `--mcp`.
 - **`browser`** — a `browser` global that drives a real browser:
   `goto` / `click` / `type` / `text` against CSS selectors, plus
@@ -92,7 +92,7 @@ is kept verbatim) and large data never appears in the context window twice.
   selector or a pixel coordinate. Optional vision (`ask` / `askMarks`)
   arrives as a callback, same decoupling `ext` uses. Every primitive
   goes through a ten-method `Driver`; the chromedp implementation is
-  a *separate module*, `github.com/mind-vm/thinking-core/browser/chrome`,
+  a *separate module*, `github.com/mind-vm/thinkit/browser/chrome`,
   so chromedp and cdproto stay off the dependency list of every
   deployment that never opens a browser.
 - **`pool`** — `SandboxPool`, a `SandboxBuilder` that reuses one
@@ -199,7 +199,7 @@ next run on the same session starts from what the last one kept, with
 default capability bundle, and runs turns:
 
 ```sh
-go install github.com/mind-vm/thinking-core/cmd/agentloop@latest
+go install github.com/mind-vm/thinkit/cmd/agentloop@latest
 
 agentloop "What's 12 * 7? Reply with just the number."
 agentloop chat
@@ -385,9 +385,8 @@ handful of behaviours that are load-bearing in ways the types do not show.
 It is written for an agent working here, and is the fastest orientation for
 a person too.
 
-GitHub Actions builds every module and runs only the workflow engine's tests,
-against a Postgres service (`.github/workflows/ci.yml`). Checks run locally
-before every pull request:
+GitHub Actions only builds every module (`.github/workflows/ci.yml`). Checks
+run locally before every pull request:
 
 ```sh
 gofmt -l .            # must print nothing
@@ -396,9 +395,6 @@ go test -race ./...
 # ext/mcp and examples/blocks-tabler are modules of their own:
 (cd ext/mcp && go vet ./... && go test -race ./...)
 (cd examples/blocks-tabler && go tool templ generate && git diff --exit-code -- . && go vet ./... && go test -race ./...)
-# workflow is a module of its own and needs Postgres; its tests skip without it:
-export WORKFLOW_TEST_DATABASE_URL='postgres://postgres:postgres@localhost:55432/postgres?sslmode=disable'
-(cd workflow && go vet ./... && go test -race ./...)
 ```
 
 There is no cross-compile in CI, so a build-tag mistake in the
@@ -416,9 +412,10 @@ one (`agentloop-mcp_<version>_<os>_<arch>`, from `ext/mcp/cmd/agentloop`, built
 against the core at the tag through `ext/mcp/go.work`). Both archives hold a
 binary named `agentloop`, and both are attached to the GitHub release with
 `checksums.txt`; the tag message is the release's header. `go install
-github.com/mind-vm/thinking-core/ext/mcp/cmd/agentloop@latest` remains the
-source route to the MCP build. The `browser/chrome/*`, `ext/mcp/*` and
-`workflow/*` tags are ignored by GoReleaser and publish nothing.
+github.com/mind-vm/thinkit/ext/mcp/cmd/agentloop@latest` remains the
+source route to the MCP build. The `browser/chrome/*` and
+`ext/mcp/*` tags are ignored by GoReleaser and publish nothing, as are the
+`workflow/*` tags of the engine that used to live here.
 
 **The tag message is the release's only explanation.** Its first line is
 the version; everything after it is the reason the number moved, what an
@@ -445,14 +442,6 @@ Three things will catch you:
   for local work and CI instead, and `go install ...@version` ignores it. When
   `ext/mcp` needs core code that is not released yet, cut a core release
   first, raise the `require`, then tag `ext/mcp/vX.Y.Z` after that PR.
-- **`workflow` is a separate module too**, with `workflow/vX.Y.Z` tags and
-  `go 1.26.0` (River requires it). Until the core release it needs exists, its
-  `require` on this module is a pseudo-version of `main`; raise it to a
-  release before any `workflow/` tag, because a tag with a pseudo-version in
-  `go.mod` cannot be recalled either. `workflow/go.work` (`use . ..`) builds it
-  against this checkout, as for `ext/mcp`. Its tests need Postgres: run them
-  with `WORKFLOW_TEST_DATABASE_URL` set (see Contributing); without it they
-  skip.
 
 ## Extending
 

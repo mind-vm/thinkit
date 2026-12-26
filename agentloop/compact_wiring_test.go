@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 // stubCompactor is a scripted agentloop.Compactor: it records the

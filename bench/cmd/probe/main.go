@@ -30,10 +30,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/llm/tape"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/llm/tape"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 type variant struct {

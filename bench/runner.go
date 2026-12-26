@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mind-vm/thinking-core/bench/trace"
+	"github.com/mind-vm/thinkit/bench/trace"
 )
 
 // Result is one (task, agent, model, repetition) measurement — one JSONL

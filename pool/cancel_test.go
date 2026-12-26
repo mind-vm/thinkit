@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/pool"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/pool"
 )
 
 // A pooled sandbox outlives the Run that cancelled it, so the interrupt

@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/thinking-core/agentloop"
+	"github.com/mind-vm/thinkit/agentloop"
 )
 
 // StepStoreHarness configures the StepStoreContract for a particular

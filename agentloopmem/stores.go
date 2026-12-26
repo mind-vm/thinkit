@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mind-vm/thinking-core/agentloop"
+	"github.com/mind-vm/thinkit/agentloop"
 )
 
 // SessionStore is an in-memory agentloop.SessionStore. New constructs

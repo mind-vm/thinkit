@@ -3,9 +3,9 @@ package browser_test
 import (
 	"context"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/browser"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/browser"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // ExamplePack shows the wiring an application supplies: a Driver it

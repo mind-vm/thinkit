@@ -3,7 +3,7 @@ package ext
 import (
 	"fmt"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // StoreDoc is one indexed document surfaced to the sandbox by the

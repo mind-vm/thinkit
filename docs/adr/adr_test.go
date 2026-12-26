@@ -22,7 +22,7 @@ import (
 )
 
 // dateLayout is the one date format the records use. Decided may carry prose
-// around its date ("2026-03 (in `thinking-core`), reconfirmed 2026-08-21");
+// around its date ("2026-03 (in `thinkit`), reconfirmed 2026-08-21");
 // Last reviewed may not, because it is the field this file exists to trust.
 const dateLayout = "2006-01-02"
 

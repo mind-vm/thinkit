@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mind-vm/thinking-core/agentrun"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentrun"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 func TestBroker_WithAskTimeoutIsHonoured(t *testing.T) {

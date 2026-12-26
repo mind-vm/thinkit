@@ -8,7 +8,7 @@ import (
 
 	"github.com/mind-vm/goja"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // FileText is the text writeFile puts into a file for its second argument. It

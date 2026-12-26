@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopsql"
-	"github.com/mind-vm/thinking-core/agentlooptest"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopsql"
+	"github.com/mind-vm/thinkit/agentlooptest"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // fresh returns an empty Store backed by a file in the test's temp

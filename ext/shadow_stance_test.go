@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/browser"
-	"github.com/mind-vm/thinking-core/projectctx"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/browser"
+	"github.com/mind-vm/thinkit/projectctx"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // TestShadowStanceOfBuiltinPacks pins the audit of which built-in Read and

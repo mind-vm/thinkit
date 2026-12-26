@@ -17,11 +17,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentloopmem"
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/projectctx"
-	"github.com/mind-vm/thinking-core/skills"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentloopmem"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/projectctx"
+	"github.com/mind-vm/thinkit/skills"
 )
 
 func main() {

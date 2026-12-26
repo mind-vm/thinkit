@@ -115,7 +115,7 @@ type serveConfigWorkspace struct {
 
 const (
 	defaultServeListen   = "127.0.0.1:8080"
-	defaultServeStore    = "thinking-core.db"
+	defaultServeStore    = "thinkit.db"
 	defaultServeTokenEnv = "THINKING_CORE_TOKEN"
 )
 

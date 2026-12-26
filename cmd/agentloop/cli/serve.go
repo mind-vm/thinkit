@@ -17,11 +17,11 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/google/uuid"
 
-	"github.com/mind-vm/thinking-core/agentloop"
-	"github.com/mind-vm/thinking-core/agentrun"
-	"github.com/mind-vm/thinking-core/ext"
-	"github.com/mind-vm/thinking-core/llm"
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/agentloop"
+	"github.com/mind-vm/thinkit/agentrun"
+	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // cmdServe runs the engine as an HTTP service, so a backend in any language
@@ -287,7 +287,7 @@ func serveMCP(ctx context.Context, specs []serveConfigMCP, getenv func(string) s
 	}
 	if hooks.OpenMCP == nil {
 		return nil, nil, errors.New("config has an mcp section, but this agentloop does not link the MCP SDK (ADR-0018); " +
-			"install github.com/mind-vm/thinking-core/ext/mcp/cmd/agentloop instead")
+			"install github.com/mind-vm/thinkit/ext/mcp/cmd/agentloop instead")
 	}
 	var caps []agentloop.Capability
 	var closers []io.Closer

@@ -3,7 +3,7 @@ package ext_test
 import (
 	"testing"
 
-	"github.com/mind-vm/thinking-core/ext"
+	"github.com/mind-vm/thinkit/ext"
 )
 
 func TestUnfinishedHint(t *testing.T) {

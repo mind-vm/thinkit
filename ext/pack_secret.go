@@ -3,7 +3,7 @@ package ext
 import (
 	"fmt"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 // secretModuleJS is the JS wrapper installed as the `secret` require()

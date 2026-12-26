@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/llm"
+	"github.com/mind-vm/thinkit/llm"
 )
 
 // stubSummarizer is a minimal llm.Client for compaction tests: it

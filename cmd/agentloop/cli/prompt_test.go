@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/thinking-core/sandbox"
+	"github.com/mind-vm/thinkit/sandbox"
 )
 
 func TestResolveApprovalMode(t *testing.T) {
