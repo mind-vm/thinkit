@@ -155,6 +155,10 @@ func (w *workspace) simulateFor(name string) func(sandbox.Call, *sandbox.SimStat
 			return r.editFile(c.String(0), c.String(1), c.String(2), c.Map(3)), nil
 		case "deleteFile":
 			return r.deleteFile(c.String(0)), nil
+		case workspaceStat:
+			return r.stat(c.String(0)), nil
+		case workspaceEntries:
+			return r.entries(c.String(0)), nil
 		case "listDir":
 			return r.listDir(c.String(0)), nil
 		case "glob":

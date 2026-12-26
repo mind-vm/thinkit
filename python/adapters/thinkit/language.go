@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/mind-vm/gpy"
@@ -52,10 +53,33 @@ const (
 )
 
 func (l *Language) Protocol(native bool) string {
-	if native {
-		return toolProtocol + rules
+	r := rules
+	if l.cfg.Files != "" {
+		r = strings.Replace(r, "No open(), os, async or packages.", "open(), os and pathlib reach the project's text files and nothing else. No subprocess, async or packages.", 1)
 	}
-	return textProtocol + rules
+	if native {
+		return toolProtocol + r
+	}
+	return textProtocol + r
+}
+
+var missing = regexp.MustCompile(`^module '([\w.]+)' (?:is not available|has no attribute '(\w+)')`)
+
+// hint is what Config.Hints says about the module or the member an error is
+// about.
+func (l *Language) hint(message string) string {
+	m := missing.FindStringSubmatch(message)
+	if m == nil {
+		return ""
+	}
+	name := m[1]
+	if m[2] != "" {
+		name += "." + m[2]
+	}
+	if h := l.cfg.Hints[name]; h != "" {
+		return " " + h
+	}
+	return ""
 }
 
 // here is the configuration for one sandbox.
@@ -107,7 +131,7 @@ func (l *Language) Run(ctx context.Context, sb *sandbox.Sandbox, script string, 
 		next, _ := json.Marshal(inputs)
 		return logs, next, errors.New("the variables of the earlier scripts are lost, define them again; this script was not run")
 	default:
-		return logs, nil, explain(err, script)
+		return logs, nil, l.explain(err, script)
 	}
 	next, e := json.Marshal(map[string][]byte{varsKey: res.Vars})
 	if e != nil {
@@ -120,7 +144,7 @@ func (l *Language) Run(ctx context.Context, sb *sandbox.Sandbox, script string, 
 		return logs, nil, fmt.Errorf("the variables take %d bytes, over the limit of %d; keep less (aggregate, or del raw rows once you have what you need) and run again%s", len(next), maxState, largest(res.Vars))
 	}
 	if err != nil {
-		err = explain(err, script)
+		err = l.explain(err, script)
 	}
 	return logs, next, err
 }
@@ -223,7 +247,7 @@ func describe(list []gpy.Var) string {
 
 // explain turns an error into what the model reads. Errors of the sandbox,
 // such as a suspension, stay as they are.
-func explain(err error, script string) error {
+func (l *Language) explain(err error, script string) error {
 	var (
 		se *gpy.ScriptError
 		ce *gpy.CheckError
@@ -242,18 +266,17 @@ func explain(err error, script string) error {
 			if i >= 5 && i < len(se.Traceback)-5 { // a recursion
 				continue
 			}
-			fmt.Fprintf(&b, "%s, line %d, in %s", t.File, t.Line, t.Func)
-			if t.File == scriptName {
-				b.WriteString(source(t.Line))
+			if t.File != scriptName {
+				continue // inside of pathlib, say: nothing the script could change
 			}
-			b.WriteString("\n")
+			fmt.Fprintf(&b, "%s, line %d, in %s%s\n", t.File, t.Line, t.Func, source(t.Line))
 		}
 		return errors.New(se.Error() + "\n" + strings.TrimSpace(b.String()))
 	case errors.As(err, &ce):
 		b.WriteString("the script was checked and not run:")
 		for _, d := range ce.Diagnostics {
 			if d.Error {
-				fmt.Fprintf(&b, "\n%s%s", d, source(d.Line))
+				fmt.Fprintf(&b, "\n%s%s%s", d, l.hint(d.Message), source(d.Line))
 			}
 		}
 		return errors.New(b.String())

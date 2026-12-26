@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/mind-vm/thinkit/sandbox"
 )
@@ -210,6 +211,61 @@ func (w *wsRun) listDir(name string) []map[string]any {
 	}
 
 	w.sb.Emit(sandbox.Event{Kind: sandbox.EventFileRead, Summary: fmt.Sprintf("listDir: %s (%d entries)", rel, len(out))})
+	return out
+}
+
+// stat describes a file or directory. What is not there is null and not an
+// error, because asking is how one finds out.
+func (w *wsRun) stat(name string) map[string]any {
+	rel, err := w.rel(name)
+	if err != nil {
+		w.throw("%s: %v", workspaceStat, err)
+	}
+	info, err := w.b.Stat(rel)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case errors.Is(err, syscall.ENOTDIR):
+		return map[string]any{"notDir": true}
+	case err != nil:
+		w.throw("%s: %v", workspaceStat, err)
+	}
+	return entry(rel, info)
+}
+
+func entry(name string, info fs.FileInfo) map[string]any {
+	m := map[string]any{"name": name, "dir": info.IsDir(), "size": info.Size(), "mtime": 0}
+	if t := info.ModTime(); !t.IsZero() {
+		m["mtime"] = t.UnixMilli()
+	}
+	return m
+}
+
+// entries is listDir without a cap: a loop over a directory that silently
+// misses files is worse than an error. A link counts as what it points to.
+func (w *wsRun) entries(name string) []map[string]any {
+	rel, err := w.rel(name)
+	if err != nil {
+		w.throw("%s: %v", workspaceEntries, err)
+	}
+	list, err := fs.ReadDir(w.b.FS(), rel)
+	if err != nil {
+		w.throw("%s: %v", workspaceEntries, err)
+	}
+	if n := w.opts.maxWalkFiles(); len(list) > n {
+		w.throw("%s: %s has %d entries, more than %d", workspaceEntries, rel, len(list), n)
+	}
+	out := make([]map[string]any, 0, len(list))
+	for _, e := range list {
+		if e.IsDir() && slices.Contains(w.opts.skipDirs(), e.Name()) {
+			continue
+		}
+		info, err := w.b.Stat(joinRel(rel, e.Name()))
+		if err != nil {
+			continue // removed meanwhile, or a link to nowhere
+		}
+		out = append(out, entry(e.Name(), info))
+	}
 	return out
 }
 

@@ -57,6 +57,14 @@ type Config struct {
 	Limits gpy.Limits
 	// Funcs are the pack functions scripts may use. Others cannot be reached.
 	Funcs []Func
+	// Files gives scripts open(), os and pathlib for the files of
+	// ext.WorkspacePack, if the sandbox has it. It is the absolute path of the
+	// project, which scripts see as the current directory. Every access is a
+	// call of the pack's own functions, with their checks, approvals and events.
+	Files string
+	// Hints say what to use for something scripts cannot have. The keys are
+	// modules ("subprocess") and their members ("os.system").
+	Hints map[string]string
 }
 
 // Runner runs Python scripts with the packs of one sandbox. Like the sandbox
@@ -114,6 +122,11 @@ func New(sb *sandbox.Sandbox, cfg Config) (*Runner, error) {
 	for _, s := range sb.Specs() {
 		specs[s.Name] = s
 	}
+	if cfg.Files != "" {
+		if err := r.bindFiles(specs); err != nil {
+			return nil, err
+		}
+	}
 	for _, f := range cfg.Funcs {
 		spec, ok := specs[f.Name]
 		if !ok {
@@ -127,17 +140,9 @@ func New(sb *sandbox.Sandbox, cfg Config) (*Runner, error) {
 }
 
 func (r *Runner) bind(spec sandbox.FuncSpec, f Func) error {
-	path := spec.Global
-	if path == "" {
-		path = spec.Name
-	}
-	var fn goja.Value = r.sb.Runtime().GlobalObject()
-	for _, p := range strings.Split(path, ".") {
-		o, ok := fn.(*goja.Object)
-		if !ok || o.Get(p) == nil {
-			return fmt.Errorf("thinkit: %s is not bound in the sandbox", path)
-		}
-		fn = o.Get(p)
+	fn, err := r.bound(spec)
+	if err != nil {
+		return err
 	}
 	n, err := paramCount(f.Signature)
 	if err != nil {
@@ -152,6 +157,23 @@ func (r *Runner) bind(spec sandbox.FuncSpec, f Func) error {
 		return r.host.Func(f.Signature, goFn)
 	}
 	return r.host.ModuleFunc(module, f.Signature, goFn)
+}
+
+// bound is the gated function as the sandbox has it.
+func (r *Runner) bound(spec sandbox.FuncSpec) (goja.Value, error) {
+	path := spec.Global
+	if path == "" {
+		path = spec.Name
+	}
+	var fn goja.Value = r.sb.Runtime().GlobalObject()
+	for _, p := range strings.Split(path, ".") {
+		o, ok := fn.(*goja.Object)
+		if !ok || o.Get(p) == nil {
+			return nil, fmt.Errorf("thinkit: %s is not bound in the sandbox", path)
+		}
+		fn = o.Get(p)
+	}
+	return fn, nil
 }
 
 // splitName turns "mcp.github.search" into the module mcp_github and search.
@@ -226,7 +248,6 @@ func variadic(n int, f func(ctx context.Context, args []any) (any, error)) any {
 // the goroutine that called Pool.Run.
 func (r *Runner) function(fn goja.Value, n int, options []string) any {
 	return variadic(n, func(ctx context.Context, args []any) (any, error) {
-		rt := r.sb.Runtime()
 		if len(options) > 0 {
 			opts := map[string]any{}
 			for i, v := range args[n-len(options):] {
@@ -242,42 +263,48 @@ func (r *Runner) function(fn goja.Value, n int, options []string) any {
 		for len(args) > 0 && args[len(args)-1] == nil {
 			args = args[:len(args)-1] // left out in Python, missing in JavaScript
 		}
-		vals := make([]any, len(args))
-		for i, a := range args {
-			v, err := toJS(a)
-			if err != nil {
-				return nil, err
-			}
-			vals[i] = rt.ToValue(v)
-		}
-		// The runtime sees only this call, so it is told where the script made
-		// it: positions in modules, which are not the author's, are left out.
-		sites := []sandbox.Pos{}
-		for _, s := range gpy.CallSites(ctx) {
-			if s.File == r.run.name {
-				sites = append(sites, sandbox.Pos{Line: s.Line, Col: s.Col})
-			}
-		}
-		r.sb.SetCallSites(sites)
-		v, err := r.call(goja.Undefined(), fn, rt.NewArray(vals...))
-		r.sb.SetCallSites(nil)
-		if halts(err) {
-			// Suspended, timed out, canceled, or over a limit of the sandbox.
-			// JavaScript cannot catch that, so Python must not either:
-			// canceling its context ends it.
-			r.run.halted = err
-			r.run.cancel()
+		return r.invoke(ctx, fn, args)
+	})
+}
+
+// invoke calls a gated function with plain values.
+func (r *Runner) invoke(ctx context.Context, fn goja.Value, args []any) (any, error) {
+	rt := r.sb.Runtime()
+	vals := make([]any, len(args))
+	for i, a := range args {
+		v, err := toJS(a)
+		if err != nil {
 			return nil, err
 		}
-		r.readClock()
-		if err != nil {
-			return nil, gpy.Raise("RuntimeError", "%s", r.translate(message(err)))
+		vals[i] = rt.ToValue(v)
+	}
+	// The runtime sees only this call, so it is told where the script made
+	// it: positions in modules, which are not the author's, are left out.
+	sites := []sandbox.Pos{}
+	for _, s := range gpy.CallSites(ctx) {
+		if s.File == r.run.name {
+			sites = append(sites, sandbox.Pos{Line: s.Line, Col: s.Col})
 		}
-		if goja.IsUndefined(v) || goja.IsNull(v) {
-			return nil, nil
-		}
-		return v.Export(), nil
-	})
+	}
+	r.sb.SetCallSites(sites)
+	v, err := r.call(goja.Undefined(), fn, rt.NewArray(vals...))
+	r.sb.SetCallSites(nil)
+	if halts(err) {
+		// Suspended, timed out, canceled, or over a limit of the sandbox.
+		// JavaScript cannot catch that, so Python must not either:
+		// canceling its context ends it.
+		r.run.halted = err
+		r.run.cancel()
+		return nil, err
+	}
+	r.readClock()
+	if err != nil {
+		return nil, gpy.Raise("RuntimeError", "%s", r.translate(message(err)))
+	}
+	if goja.IsUndefined(v) || goja.IsNull(v) {
+		return nil, nil
+	}
+	return v.Export(), nil
 }
 
 // readClock takes over the clock of the sandbox, in a turn. It goes on while a

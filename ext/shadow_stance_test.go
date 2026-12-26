@@ -33,6 +33,7 @@ func TestShadowStanceOfBuiltinPacks(t *testing.T) {
 		"projectList": false, "projectGet": false,
 		// One tree shared with simulated writes.
 		"readFile": false, "readFiles": false, "listDir": false, "glob": false, "grep": false,
+		"_fileStat": false, "_fileEntries": false,
 		// The backend audits reads; a secret in a report is a leak.
 		"secret": false,
 		// Backend unknown here; the host declares with DeclareShadow.

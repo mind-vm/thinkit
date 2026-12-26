@@ -260,6 +260,24 @@ declare function grep(pattern: string, opts?: { glob?: string; limit?: number; i
 				},
 			},
 			{
+				// Not in the prompt, like workspaceEntries: they are for a layer that
+				// gives scripts files of their language and asks before each step.
+				Name:     workspaceStat,
+				Simulate: w.simulateFor(workspaceStat),
+				Class:    sandbox.Read,
+				Handler: func(c sandbox.Call) (any, error) {
+					return w.real().stat(c.String(0)), nil
+				},
+			},
+			{
+				Name:     workspaceEntries,
+				Simulate: w.simulateFor(workspaceEntries),
+				Class:    sandbox.Read,
+				Handler: func(c sandbox.Call) (any, error) {
+					return w.real().entries(c.String(0)), nil
+				},
+			},
+			{
 				Name:     "listDir",
 				Simulate: w.simulateFor("listDir"),
 				Class:    sandbox.Read,
@@ -295,6 +313,11 @@ declare function grep(pattern: string, opts?: { glob?: string; limit?: number; i
 		Install: func(sb *sandbox.Sandbox) { w.rt, w.sb = sb.Runtime(), sb },
 	}
 }
+
+const (
+	workspaceStat    = "_fileStat"
+	workspaceEntries = "_fileEntries"
+)
 
 // workspaceWriteGrant is the grant writeFile and editFile share: what a
 // person approves is changing a path, not which primitive did it.

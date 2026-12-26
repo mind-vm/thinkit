@@ -46,6 +46,16 @@ Das Skript läuft innerhalb einer Ausführung der thinkit-Sandbox. Jeder Aufruf 
 - **Variablen:** Mit `Options.Keep` und `Options.Vars` behält das nächste Skript die Variablen des vorigen.
 - **Zahlen:** JavaScript kennt nur Kommazahlen. Ganzzahlen über 2^53 lehnt der Adapter ab, statt sie zu verfälschen.
 
+## Dateien des Projekts
+
+Mit `Config.Files` (absoluter Pfad des Projekts) arbeiten `open()`, `os` und `pathlib` auf den Dateien von `ext.WorkspacePack`. Jeder Zugriff ist ein Aufruf von `readFile`, `writeFile` oder `deleteFile`, mit denselben Prüfungen, Freigaben und Ereignissen:
+
+- Umbenennen schreibt die neue Datei und löscht die alte.
+- Leere Ordner entstehen erst mit der ersten Datei darin und gelten nur im laufenden Skript.
+- Nur Text in UTF-8. Zu große Dateien werden abgelehnt, nicht gekürzt.
+
+`Config.Hints` sagt, was es statt eines fehlenden Moduls gibt, zum Beispiel für `subprocess`.
+
 ## Texte mit Backticks
 
 Schreibt ein Modell Dateien aus JavaScript, beendet ein Backtick im Inhalt das Template Literal, und `\n` wird still zum Zeilenumbruch. Python hilft dabei nur teilweise:
