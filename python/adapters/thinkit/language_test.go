@@ -35,7 +35,7 @@ func TestLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	sb := newSandbox()
-	if api := l.API(sb); !strings.Contains(api, "# import shop, then call shop.price(...)\ndef price(id: int) -> int") || strings.Contains(api, "away") {
+	if api := l.API(sb); !strings.Contains(api, "# shop is there without an import\ndef shop.price(id: int) -> int") || strings.Contains(api, "away") {
 		t.Errorf("API:\n%s", api)
 	}
 	state := json.RawMessage(`{"customer": {"id": 7, "tags": ["a"]}}`)
@@ -43,7 +43,7 @@ func TestLanguage(t *testing.T) {
 		t.Errorf("shape %q", got)
 	}
 	steps := []struct{ src, logs, err, answer, shape string }{
-		{"import shop\nfrom collections import Counter\nn = shop.price(customer['id'])\nc = Counter('aab')\ndef twice(x): return 2 * x\nprint(n, twice(n))", "14 28", "", "", "c: Counter[str, int] (2)\ncustomer: {id: int, tags: list[str] (1)}\nn: int"},
+		{"from collections import Counter\nn = shop.price(customer['id'])\nc = Counter('aab')\ndef twice(x): return 2 * x\nprint(n, twice(n))", "14 28", "", "", "c: Counter[str, int] (2)\ncustomer: {id: int, tags: list[str] (1)}\nn: int"},
 		{"print(c['a'], shop.price(n), Counter('x'))", "2 28 Counter({'x': 1})", "", "", ""},
 		{"print(twice(2))", "", "the script was checked and not run:\nscript.py:1:7: error: name 'twice' is not defined: it was not kept from the earlier script (function), define it again [undefined-name]\n    print(twice(2))", "", ""},
 		{"n = 5\nprint('before')\nm = n / 0", "before", "ZeroDivisionError: division by zero\nscript.py, line 3, in <module>\n    m = n / 0", "", "c: Counter[str, int] (2)\ncustomer: {id: int, tags: list[str] (1)}\nn: int"},

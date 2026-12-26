@@ -321,7 +321,7 @@ out`, thinkit.Options{})
 
 func TestPrompt(t *testing.T) {
 	each(t, func(t *testing.T, s *setup) {
-		want := "# import stores, then call stores.list(...)\ndef list() -> list[dict]:\n    \"\"\"List the indexed"
+		want := "# stores is there without an import\ndef stores.list() -> list[dict]:\n    \"\"\"List the indexed"
 		if p := s.Prompt(); !strings.HasPrefix(p, want) || strings.Count(p, "import") != 1 {
 			t.Error(p)
 		}

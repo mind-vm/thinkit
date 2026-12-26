@@ -31,7 +31,7 @@ import (
 // TypeScript, which cannot be translated reliably, so this is written by hand.
 type Func struct {
 	// Name is the function's name in the sandbox (FuncSpec.Name), for example
-	// "stores.list". In Python it becomes stores.list after "import stores".
+	// "stores.list". In Python it is stores.list too, with or without "import stores".
 	// A name without a dot becomes a global function.
 	Name string
 	// Signature is the Python signature: "def list() -> list[dict]". It is
@@ -518,12 +518,17 @@ func (r *Runner) Prompt() string {
 	var b strings.Builder
 	last := ""
 	for _, f := range r.cfg.Funcs {
-		module, name := splitName(f.Name)
+		module, _ := splitName(f.Name)
 		if module != last && module != "" {
-			fmt.Fprintf(&b, "# import %s, then call %s.%s(...)\n", module, module, name)
+			fmt.Fprintf(&b, "# %s is there without an import\n", module)
 		}
 		last = module
 		sig := strings.TrimSuffix(strings.TrimSpace(f.Signature), ":")
+		if module != "" {
+			// No Python, but clear: glm-5.3-flash took "def upload(" below the
+			// comment for a global function.
+			sig = strings.Replace(sig, "def ", "def "+module+".", 1)
+		}
 		fmt.Fprintf(&b, "%s:\n    \"\"\"%s\"\"\"\n\n", sig, f.Doc)
 	}
 	return strings.TrimSpace(b.String())

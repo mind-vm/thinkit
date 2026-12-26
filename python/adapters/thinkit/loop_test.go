@@ -136,7 +136,7 @@ func TestLoop(t *testing.T) {
 				os.WriteFile(fmt.Sprint(f, channel), []byte(all), 0o644)
 			}
 			for _, want := range []string{"3 3", "variables set before the error are kept", "ZeroDivisionError", "variables are unchanged", "name 'missing' is not defined",
-				"'size' is not defined: it was not kept", "sizes: {a: int, b: int}", "limit: int", "def list() -> list[dict]"} {
+				"'size' is not defined: it was not kept", "sizes: {a: int, b: int}", "limit: int", "def stores.list() -> list[dict]"} {
 				if !strings.Contains(all, want) {
 					t.Errorf("the prompts do not have %q", want)
 				}

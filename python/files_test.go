@@ -206,3 +206,36 @@ func TestMemFSIsBounded(t *testing.T) {
 		t.Error("a file that is a directory too")
 	}
 }
+
+// A module of the application needs no import, in a function neither, and it
+// is no variable of the script. One of Python still does.
+func TestHostModulesNeedNoImport(t *testing.T) {
+	h := gpy.NewHost()
+	must(t, h.ModuleFunc("shop", "def price(id: int) -> int", func(id int) int { return id * 2 }))
+	for _, iso := range []gpy.Isolation{gpy.InProcess, gpy.WorkerProcess} {
+		p, err := gpy.NewPool(gpy.PoolConfig{Isolation: iso})
+		must(t, err)
+		job := func(src string, vars []byte) (*gpy.Result, error) {
+			return p.Run(context.Background(), gpy.Job{Name: "s.py", Source: src, Check: true, RunOptions: gpy.RunOptions{Host: h, Keep: true, Vars: vars}})
+		}
+		r, err := job("def f(): return shop.price(2)\nx = f() + sum(shop.price(i) for i in range(3))\nprint(x)", nil)
+		if err != nil || r.Output != "10\n" {
+			t.Fatalf("%v: %q, %v", iso, r.Output, err)
+		}
+		if vars, err := gpy.DescribeVars(r.Vars); err != nil || len(vars) != 1 || vars[0].Name != "x" {
+			t.Errorf("%v: kept %+v, %v", iso, vars, err)
+		}
+		if r, err = job("shop = 3\nprint(shop + 1)", nil); err != nil || r.Output != "4\n" {
+			t.Errorf("%v: a variable of that name: %q, %v", iso, r.Output, err)
+		}
+		if r, err = job("print(shop)", r.Vars); err != nil || r.Output != "3\n" {
+			t.Errorf("%v: that variable later: %q, %v", iso, r.Output, err)
+		}
+		for src, want := range map[string]string{"shop.prise(1)": "no attribute 'prise'", "shop.price('a')": "str", "json.dumps(1)": "did you forget 'import json'", "_fs.cwd()": "not defined"} {
+			if _, err := job(src, nil); err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%v: %s: %v", iso, src, err)
+			}
+		}
+		must(t, p.Close(context.Background()))
+	}
+}

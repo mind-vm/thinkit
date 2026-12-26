@@ -152,6 +152,16 @@ func (vm *VM) globalMissing(m *Module, i int) (Value, error) {
 	if v := builtins[m.index_(i)]; v.ref != nil {
 		return v, nil
 	}
+	// A module of the application is there without an import: models forget it,
+	// and there is nothing else the name could mean.
+	if n := m.index_(i); vm.opt.Modules[n] != nil && n != HostFiles {
+		h, err := vm.importModule(n)
+		if err != nil {
+			return None, err
+		}
+		m.slots[i], m.builtin[i] = obj(h), true // as a builtin, it is no variable of the script
+		return m.slots[i], nil
+	}
 	return Value{}, vm.nameError(m, i)
 }
 

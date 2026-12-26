@@ -431,6 +431,9 @@ func (c *checker) load(s *scope, x *syntax.Name) *typ {
 	if f := c.env.Funcs[x.ID]; f != nil {
 		return c.hostFunc(f)
 	}
+	if c.env.Modules[x.ID] != nil { // needs no import, see globalMissing
+		return &typ{k: kModule, name: x.ID}
+	}
 	if builtinNames[x.ID] {
 		if vm.Unavailable(x.ID) && !(x.ID == "open" && c.env.Files) {
 			c.err(x.Pos, "unsupported", "%s() is not available in the sandbox", x.ID)
