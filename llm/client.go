@@ -21,6 +21,11 @@ type Message struct {
 	// ToolCallID names the call a "tool" message answers.
 	ToolCallID string
 
+	// Images are shown with the text of a "user" message, after it. Hosts
+	// take them from no other role. A model that cannot see answers with an
+	// error or as if there were none.
+	Images []Image
+
 	// ThoughtSignatures are opaque tokens a reasoning model attached to
 	// an assistant reply (Gemini 3's thought signatures, carried by
 	// OpenAI-compatible proxies in provider_specific_fields). They are
@@ -29,6 +34,12 @@ type Message struct {
 	// turns starts replying with nothing, or with a call to a function
 	// it was never offered.
 	ThoughtSignatures []string
+}
+
+// Image is one picture, such as image/png.
+type Image struct {
+	MIMEType string
+	Data     []byte
 }
 
 // Tool is a function offered to the model on the provider's own tool

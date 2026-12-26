@@ -96,8 +96,15 @@ func (s *Session) CallTool(ctx context.Context, name string, args map[string]any
 	if err != nil {
 		return ext.MCPResult{}, err
 	}
+	var images []ext.MCPImage
+	for _, b := range res.Content {
+		if i, ok := b.(*sdk.ImageContent); ok {
+			images = append(images, ext.MCPImage{MIMEType: i.MIMEType, Data: i.Data})
+		}
+	}
 	return ext.MCPResult{
 		Text:       flatten(res.Content),
+		Images:     images,
 		Structured: res.StructuredContent,
 		IsError:    res.IsError,
 	}, nil

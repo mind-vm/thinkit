@@ -35,6 +35,10 @@ type MCPResult struct {
 	// sandbox has nowhere to put bytes.
 	Text string
 
+	// Images are the pictures among the blocks. A script has no use for them;
+	// they are for a host that shows them to the model.
+	Images []MCPImage
+
 	// Structured is the result's structuredContent, nil when absent. It
 	// wins over Text because a server that bothered to return both means
 	// the structured form to be the data and the text a rendering of it.
@@ -43,6 +47,12 @@ type MCPResult struct {
 	// IsError is the protocol's isError flag: the tool ran and failed.
 	// Text then carries the reason, which the model gets as an exception.
 	IsError bool
+}
+
+// MCPImage is one picture of a result.
+type MCPImage struct {
+	MIMEType string
+	Data     []byte
 }
 
 // MCPSession is the slice of an MCP client the pack needs. Implementing
