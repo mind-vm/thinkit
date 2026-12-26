@@ -38,6 +38,7 @@ func TestShadowStanceOfBuiltinPacks(t *testing.T) {
 		"secret": false,
 		// Backend unknown here; the host declares with DeclareShadow.
 		"documentSearch": false, "stores.list": false, "stores.read": false,
+		"readDocument": false, "storage.list": false, "storage.read": false,
 		"mcp.gh.ping": false, "mcp.gh.create_issue": false,
 		// Pages opened by External calls are never real; mark/unmark change the
 		// DOM; ask/askMarks spend on a vision model.

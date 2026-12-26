@@ -65,6 +65,11 @@ func everyPack(t *testing.T) []sandbox.Pack {
 		ext.SecretPack(nil),
 		ext.SearchPack(nil),
 		ext.StoresPack(nil),
+		ext.DocumentsPack(ext.DocumentsOptions{}),
+		ext.StoragePack(ext.StorageOptions{
+			ReadLocal:  func(context.Context, string) ([]byte, error) { return nil, nil },
+			WriteLocal: func(context.Context, string, []byte) error { return nil },
+		}),
 		ext.BlocksPack(ext.BlocksOptions{}),
 		mcpPack,
 	}

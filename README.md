@@ -66,7 +66,10 @@ is kept verbatim) and large data never appears in the context window twice.
 - **`ext`** — optional `sandbox.Pack`s that are generically useful but
   don't belong in the core sandbox package: `EmailPack` (`sendEmail`),
   `SecretPack` (`secret`), `SearchPack` (`documentSearch`), `StoresPack`
-  (`stores.list`/`stores.read`), `WorkspacePack` (`readFile`,
+  (`stores.list`/`stores.read`), `DocumentsPack` (`readDocument` — PDF,
+  Office files and scans as Markdown; `ext/xberg` is a reader),
+  `StoragePack` (`storage.list`/`read`/`write`/`delete`/`upload`/`download`,
+  confined to a prefix; the module `ext/s3` is a store for it), `WorkspacePack` (`readFile`,
   `writeFile`, `editFile`, `deleteFile`, `listDir`, `glob`, `grep` — confined to one
   directory by `os.Root`, so `..` and symlinks cannot escape it),
   `ExecPack` (`exec` — argv only, allowlisted environment, capped
