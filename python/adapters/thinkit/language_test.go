@@ -52,6 +52,8 @@ func TestLanguage(t *testing.T) {
 		{"big = 'x' * 5_000_000", "", "over the limit of 4194304", "", ""},
 		{"answer({'n': n})", "", "", "{\n  \"n\": 5\n}", ""},
 		{"answer('done')", "", "", "done", ""},
+		{"answer('fence')\n```\n", "", "", "fence", ""},
+		{"answer(\"\"\"a\n```\n\"\"\")", "", "", "a```", ""},
 	}
 	for i, s := range steps {
 		if i == 3 {

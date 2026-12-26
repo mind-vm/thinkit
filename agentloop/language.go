@@ -60,6 +60,13 @@ type Language interface {
 	Shape(state json.RawMessage) string
 }
 
+// effectNamer is a Language whose functions have other names than the packs
+// give them. Effect puts its own name into one entry of Sandbox.TurnEffects,
+// "editFile: a.go (1 replacement(s))", which the model reads after an error.
+type effectNamer interface {
+	Effect(summary string) string
+}
+
 // scriptTag is the fence tag and tool name of the run's language.
 func (l *loop) scriptTag() string {
 	if l.cfg.Language == nil {

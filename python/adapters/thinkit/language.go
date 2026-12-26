@@ -87,6 +87,7 @@ func (l *Language) API(sb *sandbox.Sandbox) string {
 }
 
 func (l *Language) Run(ctx context.Context, sb *sandbox.Sandbox, script string, state json.RawMessage, maxState int) (string, json.RawMessage, error) {
+	script = withoutFence(script)
 	r, err := New(sb, l.here(sb))
 	if err != nil {
 		return "", nil, err
@@ -122,6 +123,33 @@ func (l *Language) Run(ctx context.Context, sb *sandbox.Sandbox, script string, 
 		err = explain(err, script)
 	}
 	return logs, next, err
+}
+
+// withoutFence takes off a last line that is only a closing fence. Models add
+// it to a native call as if the script were in a block, and a script of 950
+// lines then had to be sent again. No Python ends like that: outside of a
+// string it is an error, and inside one the closing quotes would follow.
+func withoutFence(script string) string {
+	s := strings.TrimRight(script, " \t\r\n")
+	if rest, ok := strings.CutSuffix(s, "\n```"); ok {
+		return rest + "\n"
+	}
+	return script
+}
+
+// Effect puts Python's name into what a script did, "editFile: a.go (1
+// replacement(s))". Only at the start: the rest is a path or a command.
+func (l *Language) Effect(summary string) string {
+	name, rest, ok := strings.Cut(summary, ":")
+	if !ok {
+		return summary
+	}
+	for _, f := range l.cfg.Funcs {
+		if m := defName.FindStringSubmatch(f.Signature); f.Name == name && m != nil {
+			return m[1] + ":" + rest
+		}
+	}
+	return summary
 }
 
 func largest(vars []byte) string {

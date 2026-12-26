@@ -79,6 +79,11 @@ func (l *loop) act(ctx context.Context, env *runEnv, view runView) (StepResult, 
 			logs, ret, execErr = env.sb.ExecuteTurnContext(ctx, jsCode, stateIn)
 		}
 		effects = env.sb.TurnEffects()
+		if n, ok := lang.(effectNamer); ok {
+			for i, e := range effects {
+				effects[i] = n.Effect(e)
+			}
+		}
 	}
 	if execErr != nil && ctx.Err() != nil && errors.Is(execErr, ctx.Err()) {
 		// Cancelled mid-script. That is not a script bug to feed back to the
