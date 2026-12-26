@@ -1,0 +1,6 @@
+*.gpyc
+/gpy
+*.test
+*.prof
+.DS_Store
+__pycache__/
