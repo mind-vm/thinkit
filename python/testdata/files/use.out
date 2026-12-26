@@ -1,0 +1,161 @@
+paths
+'' ('', '') ('', '')   . False
+   . () '' '' '' [] . []  False
+'.' ('', '.') ('.', '') .  . False
+   . () '' '' '' [] . []  False
+'/' ('/', '') ('/', '')  / / True
+   / ('/',) '' '' '' [] / [] / True
+'//' ('//', '') ('//', '')  // // True
+   // ('//',) '' '' '' [] // [] // True
+'///a//b/' ('///a//b', '') ('///a//b/', '')  ///a//b /a/b True
+   /a/b ('/', 'a', 'b') 'b' 'b' '' [] /a ['/a', '/'] / True
+'a' ('', 'a') ('a', '') a  a False
+   a ('a',) 'a' 'a' '' [] . ['.']  False
+'a/' ('a', '') ('a/', '')  a a False
+   a ('a',) 'a' 'a' '' [] . ['.']  False
+'./a/./b' ('./a/.', 'b') ('./a/./b', '') b ./a/. a/b False
+   a/b ('a', 'b') 'b' 'b' '' [] a ['a', '.']  False
+'a/../b' ('a/..', 'b') ('a/../b', '') b a/.. b False
+   a/../b ('a', '..', 'b') 'b' 'b' '' [] a/.. ['a/..', 'a', '.']  False
+'../x' ('..', 'x') ('../x', '') x .. ../x False
+   ../x ('..', 'x') 'x' 'x' '' [] .. ['..', '.']  False
+'/a/b.tar.gz' ('/a', 'b.tar.gz') ('/a/b.tar', '.gz') b.tar.gz /a /a/b.tar.gz True
+   /a/b.tar.gz ('/', 'a', 'b.tar.gz') 'b.tar.gz' 'b.tar' '.gz' ['.tar', '.gz'] /a ['/a', '/'] / True
+'.bashrc' ('', '.bashrc') ('.bashrc', '') .bashrc  .bashrc False
+   .bashrc ('.bashrc',) '.bashrc' '.bashrc' '' [] . ['.']  False
+'a.' ('', 'a.') ('a', '.') a.  a. False
+   a. ('a.',) 'a.' 'a' '.' ['.'] . ['.']  False
+'a/.b.c' ('a', '.b.c') ('a/.b', '.c') .b.c a a/.b.c False
+   a/.b.c ('a', '.b.c') '.b.c' '.b' '.c' ['.c'] a ['a', '.']  False
+'..' ('', '..') ('..', '') ..  .. False
+   .. ('..',) '..' '..' '' [] . ['.']  False
+'a/b/..' ('a/b', '..') ('a/b/..', '') .. a/b a False
+   a/b/.. ('a', 'b', '..') '..' '..' '' [] a/b ['a/b', 'a', '.']  False
+'x//y' ('x', 'y') ('x//y', '') y x x/y False
+   x/y ('x', 'y') 'y' 'y' '' [] x ['x', '.']  False
+a/b a/b a/b
+a/b a/b a/b
+/b /b /b
+b b b
+a/ a a
+a/b/../c a/b/../c a/b/../c
+b a a True
+   PurePosixPath('b')
+   PurePosixPath('b')
+.. a a False
+  ! ValueError 'a' is not in the subpath of 'a/b'
+   PurePosixPath('..')
+../b/c a a/ False
+  ! ValueError 'a/b/c' is not in the subpath of 'a/x'
+   PurePosixPath('../b/c')
+b /a /a True
+   PurePosixPath('b')
+   PurePosixPath('b')
+a / / True
+   PurePosixPath('a')
+   PurePosixPath('a')
+. a a True
+   PurePosixPath('.')
+   PurePosixPath('.')
+src/main.go/x root/src/main.go src/y.py src/z.go src/main.txt src/main src/main.go PosixPath('src/main.go') src/main.go src/main.go
+  ! ValueError Invalid suffix 'txt'
+  ! ValueError Invalid name 'a/b'
+  ! ValueError PosixPath('.') has an empty name
+True False 1 [PosixPath('a'), PosixPath('a/c'), PosixPath('b')] True
+*.go True False
+main.* True False
+src/*.go True True
+*.py False False
+/src/*.go False False
+m??n.go True False
+[a-m]ain.go True False
+[!a-m]ain.go False False
+**/*.go True True
+True True a
+  ! TypeError unsupported operand type(s) for /: 'PosixPath' and 'int'
+  ! TypeError join() argument must be str, bytes, or os.PathLike object, not 'int'
+files
+one
+two
+three
+ 14 ['a.txt'] True True False
+one
+ ['two\n', 'three\n'] False a.txt r
+True
+  ! ValueError I/O operation on closed file.
+one
+two
+three
+5 19
+  ! UnsupportedOperation not readable
+ONE
+two
+three
+four
+
+  ! UnsupportedOperation not writable
+not closed
+['printed 1', 'x', 'y']
+  ! FileExistsError [Errno 17] File exists: 'b.txt'
+  ! FileNotFoundError [Errno 2] No such file or directory: 'none.txt'
+  ! FileNotFoundError [Errno 2] No such file or directory: 'none/x.txt'
+  ! ValueError invalid mode: 'q'
+  ! ValueError must have exactly one of create/read/write/append mode
+  ! ValueError binary mode doesn't take an encoding argument
+''
+  ! TypeError a bytes-like object is required, not 'str'
+b'\x00\xff\r\n' b'\x00\xff\r\n'
+  ! UnicodeDecodeError 'utf-8' codec can't decode byte 0xff in position 1: invalid start byte
+'a\nb\nc' 'a\r\nb\rc'
+b'1\r\n2\r\n'
+b'gr\xf6\xdfe' größe
+{'a': [1, 2]} {'a': [1, 2]}
+[{'n': 'a,b', 'v': '1'}]
+directories
+   None
+  ! FileExistsError [Errno 17] File exists: 'd'
+  ! FileNotFoundError [Errno 2] No such file or directory: 'x/y'
+   None
+  ! FileExistsError [Errno 17] File exists: 'x/y/z'
+   None
+  ! FileExistsError [Errno 17] File exists: 'p/q'
+  ! FileExistsError [Errno 17] File exists: 'a.txt'
+  ! OSError [Errno 39] Directory not empty: 'p'
+  ! NotADirectoryError [Errno 20] Not a directory: 'a.txt'
+  ! NotADirectoryError [Errno 20] Not a directory: 'a.txt'
+  ! FileNotFoundError [Errno 2] No such file or directory: 'none'
+  ! IsADirectoryError [Errno 21] Is a directory: 'p'
+  ! IsADirectoryError [Errno 21] Is a directory: 'p'
+  ! NotADirectoryError [Errno 20] Not a directory: 'a.txt/x'
+['.h', 'g.py', 'q'] [PosixPath('p/.h'), PosixPath('p/g.py'), PosixPath('p/q')] ['.h', 'g.py']
+[('p', ['q'], ['.h', 'g.py']), ('p/q', [], ['f.py'])]
+[('p', ['q'], ['.h', 'g.py']), ('p/q', [], ['f.py'])]
+* ['p/.h', 'p/g.py', 'p/q']
+*.py ['p/g.py']
+**/*.py ['p/g.py', 'p/q/f.py']
+**/* ['p/.h', 'p/g.py', 'p/q', 'p/q/f.py']
+** ['p', 'p/.h', 'p/g.py', 'p/q', 'p/q/f.py']
+*/ ['p/q']
+q/* ['p/q/f.py']
+**/ ['p', 'p/q']
+?.py ['p/g.py']
+none/* []
+**/q ['p/q']
+['p/g.py', 'p/q/f.py'] ['a.txt', 'b.txt']
+  ! ValueError Unacceptable pattern: ''
+moving
+False ONE
+PosixPath('p/a3.txt')
+ONE
+
+['f.py']
+  ! FileNotFoundError [Errno 2] No such file or directory: 'none' -> 'y'
+  ! FileNotFoundError [Errno 2] No such file or directory: 'b.txt' -> 'none/y'
+  ! FileNotFoundError [Errno 2] No such file or directory: 'b.txt'
+  ! FileNotFoundError [Errno 2] No such file or directory: 'b.txt'
+   None
+False
+True True True True True
+4 4 True
+2 No such file or directory none (2, 'No such file or directory')
+[Errno 1] m x FileNotFoundError(2, 'No')

@@ -595,6 +595,10 @@ func (vm *VM) instanceExtra(o *Instance, n string) (Value, bool) {
 				}
 				return None, true
 			}
+		case "filename":
+			if _, ok := o.getSlot(n); !ok && o.cls.isSub(excOSError) {
+				return None, true
+			}
 		case "name", "msg", "path":
 			if o.cls.isSub(excImportError) {
 				if a := e.args.ref.(*Tuple).items; n == "msg" && len(a) > 0 {

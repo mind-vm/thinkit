@@ -146,7 +146,7 @@ Bei sehr hohem Schutzbedarf können die Worker zusätzlich in einem Container od
 ### 4.4 Uhr, Zufall und Dateien
 
 - **Uhr und Zufall** sind einstellbar: echt, fest oder von der Anwendung geliefert. Das macht Tests und Wiederholungen reproduzierbar.
-- **Dateien** gibt es nicht. Daten kommen als Eingaben oder über Host-Funktionen ins Skript.
+- **Dateien** gibt es nur, wenn die Anwendung ein Dateisystem anmeldet (`Host.Files`). Was dahinter liegt, entscheidet sie: Speicher, ein Verzeichnis oder eine Datenbank. Die Module dazu sind in Python geschrieben und erreichen es nur über Host-Funktionen, auch aus einem Worker.
 - **Lokale Module** kommen aus einem Verzeichnis oder `fs.FS`, das die Anwendung vorgibt. `import` sucht nie im System.
 
 ## 5. Betriebsarten

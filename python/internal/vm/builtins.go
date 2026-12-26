@@ -1565,6 +1565,18 @@ func init() {
 			return None, vm.raise(excNotImplemented, "%s() is not available in this sandbox", n)
 		}
 	}
+	missing := fns["open"]
+	fns["open"] = func(vm *VM, a []Value, kw KW) (Value, error) {
+		if !vm.hasFiles() {
+			return missing(vm, a, kw)
+		}
+		m, err := vm.importModule(filesPylib)
+		if err != nil {
+			return None, err
+		}
+		open, _ := m.get("open")
+		return vm.call(open, a, kw)
+	}
 	builtinFuncs = fns
 	// The builtins map is filled by an init in this file that may already
 	// have run, so register the functions here.

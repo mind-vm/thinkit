@@ -39,6 +39,8 @@ type Env struct {
 	Lost    map[string]string                         // variables that could not be kept, with the reason
 	// Local returns the names bound by a local module, or nil.
 	Local func(name string) []string
+	// Files says that the script has files, so open() and os work.
+	Files bool
 }
 
 type checker struct {
@@ -430,7 +432,7 @@ func (c *checker) load(s *scope, x *syntax.Name) *typ {
 		return c.hostFunc(f)
 	}
 	if builtinNames[x.ID] {
-		if vm.Unavailable(x.ID) {
+		if vm.Unavailable(x.ID) && !(x.ID == "open" && c.env.Files) {
 			c.err(x.Pos, "unsupported", "%s() is not available in the sandbox", x.ID)
 			return tAny
 		}

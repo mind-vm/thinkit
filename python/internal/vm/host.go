@@ -68,6 +68,11 @@ func Host(name string, fn HostFunc, done func(*HostCall)) Value {
 		if err := vm.checkpoint(); err != nil {
 			return None, err
 		}
+		if !strings.HasPrefix(name, HostFiles+".") {
+			if err := vm.syncFiles(); err != nil {
+				return None, err
+			}
+		}
 		c := &HostCall{ID: vm.hostCalls, Name: name, Sites: vm.sites()}
 		x := &exchange{vm: vm, left: vm.lim.Exchange}
 		for _, v := range a {
@@ -262,6 +267,11 @@ func (x *exchange) toGo(v Value) (any, error) {
 	case goer:
 		return o.toGo(), nil
 	case *Instance:
+		if o.cls.module == "pathlib" {
+			if p, ok := o.getSlot("_p"); ok {
+				return x.toGo(p)
+			}
+		}
 		if o.data.ref != nil {
 			return x.toGo(o.data)
 		}

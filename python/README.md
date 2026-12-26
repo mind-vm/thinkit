@@ -139,6 +139,22 @@ pool, err := gpy.NewPool(gpy.PoolConfig{
 })
 ```
 
+### Dateien
+
+Von sich aus hat ein Skript keine Dateien, nur Pfade berechnen geht immer. Die Anwendung kann ein Dateisystem anmelden. Skripte benutzen es mit `open()`, `os`, `os.path` und `pathlib` wie gewohnt:
+
+```go
+files, err := gpy.NewMemFS(map[string]string{"daten/a.csv": "n,v\n"})
+host := gpy.NewHost()
+err = host.Files(files, "/projekt") // was os.getcwd() zeigt
+```
+
+- **`MemFS`** liegt im Speicher und begrenzt seine Größe selbst (`MaxBytes`). Für alles andere gibt es die Schnittstelle `gpy.FileSystem` mit sieben Methoden. gpy selbst fasst die Platte nie an.
+- **Namen** kommen bereinigt und relativ zur Wurzel an. Was hinausführt, lehnt gpy mit `PermissionError` ab.
+- **Jeder Zugriff** zählt als Aufruf einer Host-Funktion, `Limits.Exchange` begrenzt die Größe einer Datei.
+- **Geschrieben** wird beim Schließen oder `flush()`. Vergisst ein Skript das, geschieht es vor dem nächsten Aufruf einer Host-Funktion und am Ende.
+- **Es fehlen** Links, Rechte, `shutil`, `glob` und `tempfile`. `errno` hat die Werte von Linux.
+
 ### Betrieb in Docker
 
 - **Leeres Image:** gpy läuft in `FROM scratch`, nur mit dem Go-Binary. Das [Dockerfile](Dockerfile) zeigt es für die Kommandozeile (rund 9 MB). Braucht die App HTTPS nach außen, müssen CA-Zertifikate mit ins Image.
@@ -168,9 +184,9 @@ g, err := flow.Of("skript.py", src, flow.Options{
 
 Unterstützt werden Funktionen, Closures, Klassen mit Mehrfachvererbung, Generatoren, Comprehensions, `match`, `with`, Dekoratoren, f-Strings und lokale Module. Eigene Klassen können von `dict`, `list`, `str`, `int` und anderen eingebauten Typen erben. `typing.Protocol` und die Protokolle über Methoden wie `__iter__` oder `__len__` funktionieren wie in CPython.
 
-Module: `abc`, `base64`, `bisect`, `collections`, `contextlib` (Auszug), `copy`, `csv`, `dataclasses`, `datetime`, `decimal`, `enum`, `fractions`, `functools`, `hashlib`, `heapq`, `html`, `io` (`StringIO` und `BytesIO`), `itertools`, `json`, `math`, `operator`, `random`, `re`, `statistics`, `string`, `sys` (Auszug), `textwrap`, `time`, `types`, `typing`, `zoneinfo`
+Module: `abc`, `base64`, `bisect`, `collections`, `contextlib` (Auszug), `copy`, `csv`, `dataclasses`, `datetime`, `decimal`, `enum`, `fractions`, `functools`, `hashlib`, `heapq`, `html`, `io` (`StringIO` und `BytesIO`), `itertools`, `json`, `math`, `operator`, `os` und `os.path` (Auszug), `pathlib`, `random`, `re`, `statistics`, `string`, `sys` (Auszug), `textwrap`, `time`, `types`, `typing`, `zoneinfo`
 
-**Bewusst nicht enthalten:** `async`/`await`, Dateien, `eval`/`exec`, Threads, PyPI-Pakete
+**Bewusst nicht enthalten:** `async`/`await`, `eval`/`exec`, Threads, Prozesse, Umgebungsvariablen, Netz, PyPI-Pakete
 
 **Wichtige Abweichungen von CPython**
 

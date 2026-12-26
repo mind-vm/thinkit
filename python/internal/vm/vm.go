@@ -252,7 +252,7 @@ func (vm *VM) Run(ctx context.Context, p *Program) (v Value, err error) {
 		}
 		set(n, v)
 	}
-	return vm.runModule(p.main, m)
+	return vm.runMain(p.main, m)
 }
 
 // Feed executes a program compiled against the globals of the previous
@@ -312,7 +312,7 @@ func (vm *VM) Feed(ctx context.Context, p *Program, globals map[string]Value) (v
 			vm.setExtra(m, n, v)
 		}
 	}
-	return vm.runModule(p.main, m)
+	return vm.runMain(p.main, m)
 }
 
 // GlobalNames lists the variables a session has defined.

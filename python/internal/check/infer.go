@@ -757,6 +757,10 @@ func (c *checker) importFrom(s *scope, st *syntax.ImportFrom) {
 		if n.Name == "*" {
 			continue
 		}
+		if !c.env.Files && vm.NeedsFiles(st.Module, n.Name) {
+			c.err(st.Pos, "unsupported", "%s.%s() needs files, and this sandbox has none", st.Module, n.Name)
+			continue
+		}
 		if ok && !names[n.Name] && !vm.HasModule(st.Module+"."+n.Name) && (c.env.Local == nil || c.env.Local(st.Module+"."+n.Name) == nil) {
 			c.err(n.Pos, "unknown-import", "cannot import '%s' from '%s'%s", n.Name, st.Module, c.suggest(n.Name, names))
 		}
@@ -1803,9 +1807,16 @@ func (c *checker) attrOf(x *syntax.Attribute, whole, p *typ) *typ {
 		if f := c.env.Modules[p.name][x.Name]; f != nil {
 			return c.hostFunc(f)
 		}
+		if !c.env.Files && vm.NeedsFiles(p.name, x.Name) {
+			c.err(x.Pos, "unsupported", "%s.%s() needs files, and this sandbox has none", p.name, x.Name)
+			return tAny
+		}
 		names, ok := c.moduleNames(p.name)
 		if ok && !names[x.Name] && !strings.HasPrefix(x.Name, "__") && !vm.HasModule(p.name+"."+x.Name) && (c.env.Local == nil || c.env.Local(p.name+"."+x.Name) == nil) {
 			c.err(x.Pos, "attribute", "module '%s' has no attribute '%s'%s", p.name, x.Name, c.suggest(x.Name, names))
+		}
+		if sub := p.name + "." + x.Name; vm.HasModule(sub) {
+			return &typ{k: kModule, name: sub}
 		}
 		return tAny
 	case kInst:

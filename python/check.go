@@ -54,6 +54,8 @@ func Check(name, src string, opt CheckOptions) []Diagnostic {
 				env.Modules[m][n] = f.def
 			}
 		}
+		env.Files = env.Modules[filesModule] != nil
+		delete(env.Modules, filesModule) // not for scripts
 	}
 	return check.Check(m, env)
 }

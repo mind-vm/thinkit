@@ -84,6 +84,9 @@ func (h *Host) Signatures() []string {
 		out = append(out, h.funcs[n].sig)
 	}
 	for _, m := range sortedKeys(h.modules) {
+		if m == filesModule {
+			continue // seen as open(), os and pathlib
+		}
 		for _, n := range sortedKeys(h.modules[m]) {
 			out = append(out, "# import "+m+"\n"+h.modules[m][n].sig)
 		}

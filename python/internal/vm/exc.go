@@ -96,11 +96,24 @@ func excNew(vm *VM, cls *Class, a []Value, kw KW) (Value, error) {
 	}
 	v := vm.newInstance(cls)
 	o := v.ref.(*Instance)
-	o.exc = &excData{args: vm.tuple(append([]Value(nil), a...))}
+	o.exc = &excData{args: vm.tuple(vm.osArgs(o, a))}
 	for i, n := range kw.names {
 		vm.setSlot(o, n, kw.vals[i])
 	}
 	return v, nil
+}
+
+// osArgs are the arguments an exception keeps. OSError(2, "...", "a.txt") has
+// the name of the file in an attribute of its own.
+func (vm *VM) osArgs(o *Instance, a []Value) []Value {
+	if o.cls.isSub(excOSError) && len(a) >= 3 && len(a) <= 5 {
+		vm.setSlot(o, "filename", a[2])
+		if len(a) == 5 {
+			vm.setSlot(o, "filename2", a[4]) // of a rename
+		}
+		a = a[:2]
+	}
+	return append([]Value(nil), a...)
 }
 
 // excInit is BaseException.__init__.
@@ -112,7 +125,7 @@ var excInit = &Native{hdr: hdr{static}, name: "__init__", kind: nkMethod, fn: fu
 	if len(kw.names) > 0 {
 		return None, vm.raise(excTypeError, "%s() takes no keyword arguments", o.cls.name)
 	}
-	o.exc.args = vm.tuple(append([]Value(nil), a[1:]...))
+	o.exc.args = vm.tuple(vm.osArgs(o, a[1:]))
 	return None, nil
 }}
 
@@ -256,6 +269,14 @@ func (vm *VM) excString(o *Instance) (string, error) {
 			return "", err
 		}
 		b, err := vm.toStr(args[1])
+		if f, ok := o.getSlot("filename"); ok && err == nil && f.ref != None.ref {
+			n, err := vm.repr(f)
+			if to, ok := o.getSlot("filename2"); ok && err == nil {
+				t, err := vm.repr(to)
+				return "[Errno " + a + "] " + b + ": " + n + " -> " + t, err
+			}
+			return "[Errno " + a + "] " + b + ": " + n, err
+		}
 		return "[Errno " + a + "] " + b, err
 	}
 	return vm.repr(o.exc.args)
