@@ -158,6 +158,36 @@ func TestLargeOutputIsCappedWithoutHanging(t *testing.T) {
 	}
 }
 
+// A test run prints its verdict last, a compiler its first error first.
+func TestCappedOutputKeepsBothEnds(t *testing.T) {
+	sb, _ := execAt(t, ext.ExecOptions{MaxOutputBytes: 2001}, sandbox.AllowAll)
+	for name, c := range map[string]struct {
+		script string
+		cut    bool
+	}{
+		"over the cap":   {`echo first; for i in $(seq 1 5000); do echo äöü$i; done; echo FAIL last`, true},
+		"under the cap":  {`echo first; for i in $(seq 1 150); do echo äöü; done; echo FAIL last`, false},
+		"one long write": {`echo first; head -c 9000 /dev/zero | tr '\\0' x; echo; echo FAIL last`, true},
+	} {
+		var text string
+		if err := json.Unmarshal([]byte(run(t, sb, `return exec(["sh", "-c", "`+c.script+`"]).stdout;`)), &text); err != nil {
+			t.Fatal(name, err)
+		}
+		if !strings.HasPrefix(text, "first\n") || !strings.HasSuffix(text, "FAIL last\n") {
+			t.Errorf("%s: lost an end: %q … %q", name, text[:min(len(text), 40)], tail(text, 40))
+		}
+		if got := strings.Contains(text, "[truncated: "); got != c.cut {
+			t.Errorf("%s: marker %v, want %v", name, got, c.cut)
+		}
+		if strings.ContainsRune(text, '\uFFFD') {
+			t.Errorf("%s: a character was cut in two", name)
+		}
+		if len(text) > 2100 {
+			t.Errorf("%s: kept %d bytes", name, len(text))
+		}
+	}
+}
+
 func tail(s string, n int) string {
 	if len(s) <= n {
 		return s

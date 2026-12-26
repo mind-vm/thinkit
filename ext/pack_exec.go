@@ -32,8 +32,9 @@ type ExecOptions struct {
 	// the turn.
 	MaxTimeout time.Duration
 
-	// MaxOutputBytes caps how much of each of stdout and stderr is kept.
-	// Zero uses 64 KiB. Output past the cap is still READ and discarded
+	// MaxOutputBytes caps how much of each of stdout and stderr is kept,
+	// half from the start and half from the end. Zero uses 64 KiB. What
+	// lies between is still READ and discarded
 	// — a command whose pipe fills up blocks forever, so the choice is
 	// between draining it and hanging.
 	MaxOutputBytes int
@@ -131,8 +132,8 @@ declare function exec(argv: string[], opts?: {
   argv is an ARRAY: exec(["go", "test", "./..."]). There is no shell, so
   pipes, globs, redirection and quoting do not apply — build the arguments
   yourself. A non-zero exit is a RESULT, not an error: read .code rather
-  than wrapping the call in try/catch. Output is capped and the tail is
-  dropped, with a marker saying so. The command needs permission the first
+  than wrapping the call in try/catch. Output is capped: the start and the
+  end stay, with a marker where the middle is missing. The command needs permission the first
   time this session runs it.
   Example: const r = exec(["go", "test", "./..."]); if (r.code !== 0) log(r.stderr);`,
 		},

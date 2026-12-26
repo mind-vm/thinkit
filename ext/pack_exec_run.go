@@ -1,7 +1,6 @@
 package ext
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +8,7 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // run executes the command and returns the JS-facing result.
@@ -75,41 +75,73 @@ func (x *execer) run(argv []string, dir string, timeout time.Duration, input str
 	}
 }
 
-// cappedBuffer keeps the first limit bytes written to it and counts the
-// rest.
+// cappedBuffer keeps the first and the last half of limit bytes and counts
+// what falls out between them. Both ends, because a build names its first
+// error at the top and a test run its verdict at the bottom.
 //
 // It never returns a short write or an error. A command whose output
 // pipe stops being drained blocks forever on its next write, so the
 // choice is not between reading and not reading — it is between reading
-// and hanging. Everything past the cap is read and thrown away.
+// and hanging. What is over the cap is read and thrown away.
 type cappedBuffer struct {
-	buf     bytes.Buffer
 	limit   int
+	head    []byte
+	tail    []byte // up to twice its share between writes, see Write
 	dropped int
 }
 
 func (c *cappedBuffer) Write(p []byte) (int, error) {
-	room := c.limit - c.buf.Len()
-	if room > 0 {
-		if room > len(p) {
-			room = len(p)
-		}
-		c.buf.Write(p[:room])
+	n := len(p)
+	if room := c.limit/2 - len(c.head); room > 0 {
+		room = min(room, len(p))
+		c.head = append(c.head, p[:room]...)
+		p = p[room:]
 	}
-	if extra := len(p) - room; extra > 0 {
-		c.dropped += extra
+	c.tail = append(c.tail, p...)
+	// Not on every write: a command that prints byte by byte would move the
+	// whole tail each time.
+	if len(c.tail) > 2*c.tailLimit() {
+		c.trim()
 	}
-	return len(p), nil
+	return n, nil
 }
 
-// String returns what was kept, with a marker when anything was not.
+func (c *cappedBuffer) tailLimit() int { return c.limit - c.limit/2 }
+
+func (c *cappedBuffer) trim() {
+	if extra := len(c.tail) - c.tailLimit(); extra > 0 {
+		c.dropped += extra
+		c.tail = c.tail[:copy(c.tail, c.tail[extra:])]
+	}
+}
+
+// String returns what was kept, with a marker where anything was not.
 // The marker matters more than the bytes: an agent reading truncated
 // output as complete will draw a confident wrong conclusion from it.
 func (c *cappedBuffer) String() string {
+	c.trim()
 	if c.dropped == 0 {
-		return c.buf.String()
+		return string(c.head) + string(c.tail)
 	}
-	return fmt.Sprintf("%s\n[truncated: %d further bytes not shown]\n", c.buf.String(), c.dropped)
+	// Cut on rune boundaries, as the log cap does: half a character is
+	// invalid UTF-8 to whoever reads it.
+	head, tail := c.head, c.tail
+	for i := len(head) - 1; i >= 0 && i >= len(head)-utf8.UTFMax; i-- {
+		if utf8.RuneStart(head[i]) {
+			if !utf8.FullRune(head[i:]) {
+				head = head[:i]
+			}
+			break
+		}
+	}
+	for i := 0; i < utf8.UTFMax && i < len(tail); i++ {
+		if utf8.RuneStart(tail[i]) {
+			tail = tail[i:]
+			break
+		}
+	}
+	missing := c.dropped + len(c.head) - len(head) + len(c.tail) - len(tail)
+	return fmt.Sprintf("%s\n[truncated: %d bytes in the middle not shown]\n%s", head, missing, tail)
 }
 
 var _ io.Writer = (*cappedBuffer)(nil)
