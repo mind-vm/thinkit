@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -430,7 +431,7 @@ type chatMessage struct {
 	Role string `json:"role"`
 	// Content is null beside tool calls when there is no text, as the wire
 	// documents it: some hosts reject an empty string there.
-	Content *string `json:"content"`
+	Content any `json:"content"`
 
 	ToolCalls  []chatToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string         `json:"tool_call_id,omitempty"`
@@ -561,10 +562,21 @@ func (e *apiError) Error() string {
 	return fmt.Sprintf("llm: status %d: %s", e.StatusCode, e.Body)
 }
 
+// contentPart is one piece of a message that is more than text.
+type contentPart struct {
+	Type     string    `json:"type"`
+	Text     string    `json:"text,omitempty"`
+	ImageURL *imageURL `json:"image_url,omitempty"`
+}
+
+type imageURL struct {
+	URL string `json:"url"`
+}
+
 func buildMessages(in []Message) []chatMessage {
 	out := make([]chatMessage, 0, len(in))
 	for _, m := range in {
-		msg := chatMessage{Role: roleFor(m.Role), Content: &m.Content, ToolCallID: m.ToolCallID}
+		msg := chatMessage{Role: roleFor(m.Role), Content: m.Content, ToolCallID: m.ToolCallID}
 		for _, tc := range m.ToolCalls {
 			w := chatToolCall{ID: tc.ID, Type: "function"}
 			w.Function.Name, w.Function.Arguments = tc.Name, tc.Arguments
@@ -572,6 +584,13 @@ func buildMessages(in []Message) []chatMessage {
 		}
 		if len(msg.ToolCalls) > 0 && m.Content == "" {
 			msg.Content = nil
+		}
+		if msg.Role == "user" && len(m.Images) > 0 {
+			parts := []contentPart{{Type: "text", Text: m.Content}}
+			for _, i := range m.Images {
+				parts = append(parts, contentPart{Type: "image_url", ImageURL: &imageURL{"data:" + i.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(i.Data)}})
+			}
+			msg.Content = parts
 		}
 		// Only an assistant message carries signatures back; the field
 		// is omitted otherwise, so hosts that do not know it never see it.
