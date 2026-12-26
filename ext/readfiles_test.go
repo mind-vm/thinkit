@@ -16,7 +16,7 @@ func TestReadFiles(t *testing.T) {
 		`return readFiles(["odd:7"])`:                   `{"odd:7":"really"}`,
 		`return readFiles("b.go")`:                      `{"b.go":"b"}`,
 		`return Object.keys(readFiles(["b.go","no"]))`:  `["b.go","no"]`,
-		`return readFiles(["b.go","no"]).no`:            `"(not read: statat no: no such file or directory)"`,
+		`return readFiles(["b.go","no"]).no`:            `"(not read: no: no such file or directory)"`,
 		`return readFiles(["b.go","a.go:3-1"])["b.go"]`: `"b"`,
 	} {
 		if got := run(t, sb, script); got != want {
@@ -24,7 +24,7 @@ func TestReadFiles(t *testing.T) {
 		}
 	}
 	for script, want := range map[string]string{
-		`readFiles(["no", "../x"])`: "no: statat no",
+		`readFiles(["no", "../x"])`: "no: no such file",
 		`readFiles([])`:             "pass an array of paths",
 		`readFiles(["b.go", 3])`:    "pass an array of paths",
 	} {

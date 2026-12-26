@@ -85,7 +85,7 @@ func (w *workspace) simRun(st *sandbox.SimState) *wsRun {
 type simFail struct{ err error }
 
 func (w *wsRun) throw(format string, args ...any) {
-	err := fmt.Errorf(format, args...)
+	err := fmt.Errorf(format, plainArgs(args)...)
 	if w.sim != nil {
 		panic(simFail{err})
 	}
@@ -152,7 +152,7 @@ func (w *workspace) simulateFor(name string) func(sandbox.Call, *sandbox.SimStat
 			}
 			return r.writeFile(c.String(0), text), nil
 		case "editFile":
-			return r.editFile(c.String(0), c.String(1), c.String(2), c.Map(3)), nil
+			return r.editFile(c), nil
 		case "deleteFile":
 			return r.deleteFile(c.String(0)), nil
 		case workspaceStat:

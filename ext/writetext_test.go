@@ -29,7 +29,7 @@ func TestOnlyTextIsWritten(t *testing.T) {
 		{`writeFile("a.go", ['fmt.Print("x\n")'])`, "lines[0] holds a line break"},
 		{`writeFile("a.go", ["a\r\n"])`, "lines[0] holds a line break"},
 		{`writeFile("a.go", ["a\rb"])`, "lines[0] holds a line break"},
-		{`editFile("a.go", ["package x"], "y")`, "the text to find must be a string, but it is an array"},
+		{`editFile("a.go", ["package x"], "y")`, "the text to find must be a string, or a list of (find, replace) pairs"},
 		{`editFile("a.go", "package x", ["a", "b"])`, "the replacement must be a string, but it is an array"},
 		{`writeFile("a.go", {a: 1})`, "an object"},
 		{`writeFile("a.go", () => "x")`, "a function"},

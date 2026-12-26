@@ -44,7 +44,7 @@ func (w *wsRun) readText(name string, offset, limit int) (string, error) {
 
 	info, err := w.b.Stat(rel)
 	if err != nil {
-		return "", err
+		return "", plain(err)
 	}
 	if info.IsDir() {
 		return "", fmt.Errorf("%s is a directory — use listDir", rel)
@@ -53,7 +53,7 @@ func (w *wsRun) readText(name string, offset, limit int) (string, error) {
 
 	data, err := w.b.ReadFile(rel)
 	if err != nil {
-		return "", err
+		return "", plain(err)
 	}
 
 	text := string(data)
@@ -72,6 +72,7 @@ func (w *wsRun) readText(name string, offset, limit int) (string, error) {
 	if offset > 0 || limit > 0 {
 		text = sliceLines(text, offset, limit)
 	}
+	w.remember(rel, offset, text)
 	if truncated {
 		text += fmt.Sprintf("\n[truncated: the file is %d bytes; pass {offset, limit} to read further]\n", len(data))
 	}
@@ -111,7 +112,11 @@ func (w *wsRun) readFiles(names []string) map[string]any {
 		}
 		if err != nil {
 			text = fmt.Sprintf("(not read: %v)", err)
-			failed = append(failed, fmt.Sprintf("%s: %v", name, err))
+			why := err.Error()
+			if !strings.HasPrefix(why, name) { // it may name the path itself
+				why = name + ": " + why
+			}
+			failed = append(failed, why)
 		}
 		out[name] = text
 	}
@@ -308,6 +313,10 @@ func (w *wsRun) writeFile(name string, content string) bool {
 	if err != nil {
 		w.throw("writeFile: %v", err)
 	}
+	// Asked before the write: a replace() that found nothing leaves no other
+	// trace, and the script goes on as if the change were made.
+	was, err := w.b.ReadFile(rel)
+	same := err == nil && string(was) == content
 	w.beforeWrite(rel)
 
 	if dir := path.Dir(rel); dir != "." && dir != "/" {
@@ -320,82 +329,67 @@ func (w *wsRun) writeFile(name string, content string) bool {
 	}
 	w.markRead(rel)
 
-	w.sb.Emit(sandbox.Event{
-		Kind:    sandbox.EventFileWrite,
-		Summary: fmt.Sprintf("writeFile: %s (%d bytes)", rel, len(content)),
-	})
+	summary := fmt.Sprintf("writeFile: %s (%d bytes)", rel, len(content))
+	if same {
+		summary = fmt.Sprintf("writeFile: %s (%d bytes, unchanged)", rel, len(content))
+		w.sb.Notice(rel + " was written with exactly the content it had, so nothing changed. If you meant to change it, the text you replaced was not in it.")
+	}
+	w.sb.Emit(sandbox.Event{Kind: sandbox.EventFileWrite, Summary: summary})
 	return true
 }
 
-// editText reads rel and counts how often find occurs, refusing an edit that
-// would not do what the caller thinks. It runs twice — once to refuse before
+// editText reads rel and makes the edits in memory, refusing one that would
+// not do what the caller thinks. It runs twice — once to refuse before
 // anyone is asked, once when the edit is made — because an approval can take
 // a minute, and the file is not guaranteed to be the one that was counted.
 //
 // A find that matches nothing, or matches in more places than the caller
 // realised, is a mistaken edit: refusing it costs one turn, while making it
 // costs a wrong file the agent believes is right.
-func (w *wsRun) editText(rel, find, replace string, all bool) (text string, count int, err error) {
+func (w *wsRun) editText(rel string, c sandbox.Call) (next string, count int, err error) {
+	edits, many, err := Edits(c.Arg(1), c.Arg(2))
+	if err != nil {
+		return "", 0, fmt.Errorf("editFile: %w", err)
+	}
 	data, err := w.b.ReadFile(rel)
 	if err != nil {
-		return "", 0, fmt.Errorf("editFile: %v", err)
+		return "", 0, fmt.Errorf("editFile: %w", plain(err))
 	}
-	text = string(data)
-	count = strings.Count(text, find)
-	switch {
-	case count == 0:
-		msg := fmt.Sprintf("editFile: %s does not contain that text", rel)
-		if i := strings.Index(text, replace); i >= 0 && len(strings.TrimSpace(replace)) >= 10 {
-			msg += fmt.Sprintf(". It has the replacement already, at line %d", 1+strings.Count(text[:i], "\n"))
-		} else if near := nearest(text, find); near != "" {
-			msg += ". " + near
-		}
-		return "", 0, errors.New(msg)
-	case count > 1 && !all:
-		return "", 0, fmt.Errorf("editFile: that text appears %d times in %s — include more surrounding context to identify one, or pass {all: true}", count, rel)
-	}
-	return text, count, nil
+	return applyEdits(rel, string(data), edits, many, optBool(c.Map(3), "all"))
 }
 
 // validateEdit is validateWrite's counterpart; on a replay the text it would
 // count is the text the recorded edit replaced, so it is not looked for.
-func (w *wsRun) validateEdit(name, find, replace string, opts map[string]any, replayed bool) error {
-	rel, err := w.rel(name)
+func (w *wsRun) validateEdit(c sandbox.Call) error {
+	rel, err := w.rel(c.String(0))
 	if err != nil {
 		return fmt.Errorf("editFile: %v", err)
 	}
-	if find == "" {
-		return fmt.Errorf("editFile: the text to find must not be empty")
+	if c.String(1) == "" {
+		if _, many := c.Arg(1).([]any); !many {
+			return fmt.Errorf("editFile: the text to find must not be empty")
+		}
 	}
-	if err := w.refuse("editFile", rel); err != nil || replayed {
+	if err := w.refuse("editFile", rel); err != nil || c.Replayed() {
 		return err
 	}
 	if err := w.requireRead("editFile", rel); err != nil {
 		return err
 	}
-	_, _, err = w.editText(rel, find, replace, optBool(opts, "all"))
+	_, _, err = w.editText(rel, c)
 	return err
 }
 
-func (w *wsRun) editFile(name, find, replace string, opts map[string]any) int {
-	rel, err := w.rel(name)
+func (w *wsRun) editFile(c sandbox.Call) int {
+	rel, err := w.rel(c.String(0))
 	if err != nil {
 		w.throw("editFile: %v", err)
 	}
-	all := optBool(opts, "all")
-	text, count, err := w.editText(rel, find, replace, all)
+	text, replaced, err := w.editText(rel, c)
 	if err != nil {
 		w.throw("%v", err)
 	}
 	w.beforeWrite(rel)
-
-	replaced := 1
-	if all {
-		replaced = count
-		text = strings.ReplaceAll(text, find, replace)
-	} else {
-		text = strings.Replace(text, find, replace, 1)
-	}
 
 	// Preserve the file's own mode; an edit should not quietly make a
 	// script non-executable.
@@ -428,7 +422,7 @@ func (w *wsRun) validateDelete(name string, replayed bool) error {
 	info, err := w.b.Lstat(rel)
 	switch {
 	case err != nil:
-		return fmt.Errorf("deleteFile: %v", err)
+		return fmt.Errorf("deleteFile: %v", plain(err))
 	case info.IsDir():
 		return fmt.Errorf("deleteFile: %s is a directory; delete its files one by one", rel)
 	case !info.Mode().IsRegular():
