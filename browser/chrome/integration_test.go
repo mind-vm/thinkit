@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -126,5 +127,32 @@ func TestIntegration_MarkListsWhatIsVisible(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("marks %q missing %q", out, want)
 		}
+	}
+}
+
+// TestIntegration_Phone confirms that a page sees the size and the touch
+// input of a phone, which is narrower than any window of Chrome.
+func TestIntegration_Phone(t *testing.T) {
+	path := findChrome()
+	if path == "" {
+		t.Skip("no Chrome binary found; set CHROME_PATH to run this test")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("content-type", "text/html")
+		_, _ = w.Write([]byte(`<!doctype html><meta name="viewport" content="width=device-width"><p>hello`))
+	}))
+	defer srv.Close()
+
+	c := chrome.New(chrome.Options{ExecPath: path, Phone: true})
+	defer c.Close()
+	if err := c.Navigate(t.Context(), srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	var got []int
+	if err := c.Eval(t.Context(), `[innerWidth, innerHeight, matchMedia("(pointer: coarse)").matches ? 1 : 0]`, &got); err != nil {
+		t.Fatal(err)
+	}
+	if want := []int{390, 844, 1}; !slices.Equal(got, want) {
+		t.Errorf("width, height, touch: got %v, want %v", got, want)
 	}
 }

@@ -16,6 +16,8 @@ const (
 	defaultWidth   = 1280
 	defaultHeight  = 800
 	defaultTimeout = 30 * time.Second
+	phoneWidth     = 390
+	phoneHeight    = 844
 )
 
 // Options configures a Chrome. The zero value is the one most callers
@@ -37,6 +39,11 @@ type Options struct {
 	// enumerates what is currently visible, so a short viewport means
 	// more scrolling and more re-marking.
 	Width, Height int
+
+	// Phone emulates a phone: touch, a mobile viewport, and exactly Width
+	// by Height pixels, 390x844 if they are zero. A window alone cannot do
+	// that, Chrome makes none narrower than about 500 pixels.
+	Phone bool
 
 	// UserDataDir is Chrome's profile directory. Empty gives each
 	// Chrome a fresh temporary profile that is deleted on Close —
@@ -93,6 +100,12 @@ type Chrome struct {
 
 // New returns a Chrome that will start on its first use.
 func New(opts Options) *Chrome {
+	if opts.Phone && opts.Width <= 0 {
+		opts.Width = phoneWidth
+	}
+	if opts.Phone && opts.Height <= 0 {
+		opts.Height = phoneHeight
+	}
 	if opts.Width <= 0 {
 		opts.Width = defaultWidth
 	}
@@ -165,6 +178,16 @@ func (c *Chrome) ensure() (context.Context, error) {
 		allocCancel()
 		c.cancels = nil
 		return nil, fmt.Errorf("starting chrome: %w", err)
+	}
+
+	if c.opts.Phone {
+		if err := chromedp.Run(bctx, chromedp.EmulateViewport(int64(c.opts.Width), int64(c.opts.Height),
+			chromedp.EmulateMobile, chromedp.EmulateTouch)); err != nil {
+			browserCancel()
+			allocCancel()
+			c.cancels = nil
+			return nil, fmt.Errorf("emulating a phone: %w", err)
+		}
 	}
 
 	if c.opts.OnFrame != nil {
