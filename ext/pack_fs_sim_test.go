@@ -68,7 +68,7 @@ func outcome(t *testing.T, sb *sandbox.Sandbox, expr string) string {
 }
 
 var (
-	osOp      = regexp.MustCompile(`\b(statat|openat|open|stat) `)
+	osOp      = regexp.MustCompile(`\b(lstatat|unlinkat|statat|openat|open|stat) `)
 	listEntry = regexp.MustCompile(`\{[^{}]*"dir":true[^{}]*\}`)
 	sizeField = regexp.MustCompile(`"size":\d+`)
 )
@@ -92,6 +92,9 @@ func TestWorkspaceSimulationParity(t *testing.T) {
 	steps := []string{
 		`readFile("a.go")`,
 		`readFile("a.go", {offset: 3, limit: 1})`,
+		`readFile("a.go:2-3")`,
+		`readFile("a.go:3-2")`,
+		`readFile("a.go:2-3", {limit: 1})`,
 		`readFile("big.txt")`,
 		`readFile("unicode/ü.txt")`,
 		`readFile("missing.txt")`,
@@ -138,6 +141,14 @@ func TestWorkspaceSimulationParity(t *testing.T) {
 		`listDir("new")`,
 		`glob("**/*.txt")`,
 		`grep("fresh")`,
+		`editFile("new/deep/f.txt", "frech", "x")`,
+		`deleteFile("new/deep/f.txt")`,
+		`readFile("new/deep/f.txt")`,
+		`deleteFile("new/deep/f.txt")`,
+		`deleteFile("d")`,
+		`deleteFile("../x")`,
+		`deleteFile("")`,
+		`listDir("d")`,
 	}
 	for _, expr := range steps {
 		r, s := normalise(outcome(t, real, expr)), normalise(outcome(t, sim, expr))

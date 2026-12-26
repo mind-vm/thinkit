@@ -153,7 +153,7 @@ func (p DefaultPolicy) decideURLs(c Call) Decision {
 // nothing, and a model that then claimed to have done what was refused.
 func (p DefaultPolicy) refusalFor(toolName, command string) string {
 	switch toolName {
-	case "writeFile", "editFile":
+	case "writeFile", "editFile", "deleteFile":
 		return toolName + " is not permitted in this run, so no file was changed. " +
 			"Read and search as much as you need, then report the exact change you would make — the file, and the text before and after — instead of making it."
 	case "exec":

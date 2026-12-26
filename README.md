@@ -67,7 +67,7 @@ is kept verbatim) and large data never appears in the context window twice.
   don't belong in the core sandbox package: `EmailPack` (`sendEmail`),
   `SecretPack` (`secret`), `SearchPack` (`documentSearch`), `StoresPack`
   (`stores.list`/`stores.read`), `WorkspacePack` (`readFile`,
-  `writeFile`, `editFile`, `listDir`, `glob`, `grep` — confined to one
+  `writeFile`, `editFile`, `deleteFile`, `listDir`, `glob`, `grep` — confined to one
   directory by `os.Root`, so `..` and symlinks cannot escape it),
   `ExecPack` (`exec` — argv only, allowlisted environment, capped
   output, and a timeout that reclaims the whole process group),
@@ -275,7 +275,7 @@ writes nothing, for a turn that should leave no trace.
 ### The workspace
 
 `--cwd` (default: the current directory) is the project the agent reads
-and edits. It gets `readFile`, `readFiles`, `writeFile`, `editFile`, `listDir`,
+and edits. It gets `readFile`, `readFiles`, `writeFile`, `editFile`, `deleteFile`, `listDir`,
 `glob`, and `grep`, all resolved through an `os.Root` handle — so `..`,
 an absolute path, and a symlink pointing outside are refused by the
 runtime rather than by path arithmetic that has to be got right. `.git`

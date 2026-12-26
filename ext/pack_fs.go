@@ -30,7 +30,7 @@ type WorkspaceOptions struct {
 	// loudly instead of hanging the run. Zero uses 50,000.
 	MaxWalkFiles int
 
-	// RequireReadBeforeWrite refuses a writeFile or editFile on a path
+	// RequireReadBeforeWrite refuses a writeFile, editFile or deleteFile on a path
 	// the run has not read. An edit composed from memory is how
 	// "does not contain that text" happens; reading first is what a
 	// person does and what the refusal asks for. It also keeps a run from
@@ -48,8 +48,8 @@ type WorkspaceOptions struct {
 	// hold credentials. Set explicitly to add vendor trees.
 	SkipDirs []string
 
-	// Refuse, when it returns a non-empty reason, refuses a writeFile or
-	// editFile on that path outright: before the policy, and without
+	// Refuse, when it returns a non-empty reason, refuses a writeFile,
+	// editFile or deleteFile on that path outright: before the policy, and without
 	// asking anyone. It is for files no one should change by hand
 	// — a lockfile, generated code — where a yes in the approval prompt
 	// would still be the wrong change. The reason reaches the model
@@ -91,18 +91,18 @@ func (o WorkspaceOptions) skipDirs() []string {
 }
 
 // WorkspacePack exposes a project directory to the agent: readFile, readFiles,
-// writeFile, editFile, listDir, glob, and grep.
+// writeFile, editFile, deleteFile, listDir, glob, and grep.
 //
 // Every path is resolved by root, an *os.Root, so ".." and symlinks
 // cannot escape the directory the caller opened — the confinement is
 // enforced by the runtime rather than by path arithmetic here, which is
 // where this kind of thing is usually got wrong.
 //
-// Reads are Read calls, which DefaultPolicy allows. writeFile and editFile
-// are Write calls, so the policy decides them and, when it says Approve and
-// the sandbox's gate has someone to ask, the user is asked. Both share one
-// grant per path, so approving an edit does not then prompt again for a write
-// to the same file.
+// Reads are Read calls, which DefaultPolicy allows. writeFile, editFile and
+// deleteFile are Write calls, so the policy decides them and, when it says Approve and
+// the sandbox's gate has someone to ask, the user is asked. Writing and
+// editing share one grant per path, so approving an edit does not then prompt
+// again for a write to the same file. Deleting it is asked about on its own.
 func WorkspacePack(ctx context.Context, root *os.Root, opts WorkspaceOptions) sandbox.Pack {
 	w := &workspace{ctx: ctx, root: root, opts: opts}
 	for _, p := range opts.PreRead {
@@ -111,7 +111,7 @@ func WorkspacePack(ctx context.Context, root *os.Root, opts WorkspaceOptions) sa
 
 	return sandbox.Pack{
 		Name:        "workspace",
-		Description: "Read and change files in the project — readFile, readFiles, writeFile, editFile, listDir, glob, grep",
+		Description: "Read and change files in the project — readFile, readFiles, writeFile, editFile, deleteFile, listDir, glob, grep",
 		Prompt: `// --- Workspace ---
 // Paths are relative to the project root. ".." and absolute paths are refused.
 /** Read a text file. offset is a 1-based LINE number, limit a line count. */
@@ -122,6 +122,8 @@ declare function readFiles(paths: string[]): Record<string, string>;
 declare function writeFile(path: string, lines: string[]): boolean;
 /** Replace find with replace in a file. find must appear EXACTLY once unless {all:true}. Returns the number of replacements. */
 declare function editFile(path: string, find: string, replace: string, opts?: { all?: boolean }): number;
+/** Delete one file. Returns true. */
+declare function deleteFile(path: string): boolean;
 /** List one directory (default the project root). */
 declare function listDir(path?: string): Array<{ name: string; path: string; dir: boolean; size: number }>;
 /** Find files by glob. ** matches across directories, e.g. "src/**\/*.go". */
@@ -147,6 +149,9 @@ declare function grep(pattern: string, opts?: { glob?: string; limit?: number; i
   {all: true} to replace every occurrence. Returns how many were replaced.
   Prefer this over writeFile for a change to part of a file.
   Example: editFile("src/main.go", "oldName", "newName");`,
+			"deleteFile": `deleteFile(path) — Delete one file, not a directory.
+  Needs permission for each path.
+  Example: deleteFile("src/old.go");`,
 			"listDir": `listDir(path?) — List one directory, default the project root.
   Returns [{name, path, dir, size}]. Not recursive; use glob for that.
   Example: listDir("src");`,
@@ -168,7 +173,9 @@ declare function grep(pattern: string, opts?: { glob?: string; limit?: number; i
 				// but the script has the text, so a write after it may go on.
 				Validate: func(c sandbox.Call) error {
 					if c.Replayed() {
-						w.runFor(c).knows(c.String(0))
+						r := w.runFor(c)
+						path, _, _ := r.splitRange(c.String(0))
+						r.knows(path)
 					}
 					return nil
 				},
@@ -228,13 +235,28 @@ declare function grep(pattern: string, opts?: { glob?: string; limit?: number; i
 					if err := requireText(c, 2, "the replacement", replaceAdvice); err != nil {
 						return err
 					}
-					return w.runFor(c).validateEdit(c.String(0), c.String(1), c.Map(3), c.Replayed())
+					return w.runFor(c).validateEdit(c.String(0), c.String(1), c.String(2), c.Map(3), c.Replayed())
 				},
 				Ask:       askToModify,
 				GrantName: workspaceWriteGrant,
 				GrantKey:  pathKey,
 				Handler: func(c sandbox.Call) (any, error) {
 					return w.real().editFile(c.String(0), c.String(1), c.String(2), c.Map(3)), nil
+				},
+			},
+			{
+				Name:     "deleteFile",
+				Simulate: w.simulateFor("deleteFile"),
+				Class:    sandbox.Write,
+				Targets:  w.mutationTargets,
+				Validate: func(c sandbox.Call) error {
+					return w.runFor(c).validateDelete(c.String(0), c.Replayed())
+				},
+				Ask:       func(c sandbox.Call) string { return fmt.Sprintf("Allow the agent to delete %s?", pathKey(c)) },
+				GrantName: workspaceDeleteGrant,
+				GrantKey:  pathKey,
+				Handler: func(c sandbox.Call) (any, error) {
+					return w.real().deleteFile(c.String(0)), nil
 				},
 			},
 			{
@@ -278,6 +300,10 @@ declare function grep(pattern: string, opts?: { glob?: string; limit?: number; i
 // person approves is changing a path, not which primitive did it.
 const workspaceWriteGrant = "workspace.write"
 
+// workspaceDeleteGrant is its own: who lets a file be changed has not said
+// that it may go.
+const workspaceDeleteGrant = "workspace.delete"
+
 func pathKey(c sandbox.Call) string {
 	if len(c.Targets) == 0 {
 		return ""
@@ -289,7 +315,7 @@ func askToModify(c sandbox.Call) string {
 	return fmt.Sprintf("Allow the agent to modify %s?", pathKey(c))
 }
 
-// mutationTargets is the path a writeFile or editFile is aimed at, in the
+// mutationTargets is the path a writeFile, editFile or deleteFile is aimed at, in the
 // normalised form the grants and the policy both see. A path that does not
 // resolve has no target; Validate refuses it before anything asks.
 func (w *workspace) mutationTargets(args []any) []string {

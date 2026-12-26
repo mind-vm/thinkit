@@ -256,7 +256,7 @@ func count(o *outcome, tree string) {
 				}
 				return v, err
 			}
-		case "editFile", "writeFile":
+		case "editFile", "writeFile", "deleteFile":
 			f.Validate = nil
 			f.Handler = func(c sandbox.Call) (any, error) { o.edits++; return 1, nil }
 		}

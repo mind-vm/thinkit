@@ -2,6 +2,7 @@ package ext
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -17,7 +18,17 @@ import (
 // --- reading --------------------------------------------------------
 
 func (w *wsRun) readFile(name string, opts map[string]any) string {
-	text, err := w.readText(name, optInt(opts, "offset"), optInt(opts, "limit"))
+	offset, limit := optInt(opts, "offset"), optInt(opts, "limit")
+	// "a.go:10-60" is how readFiles names lines, so it is tried here too.
+	if path, first, last := w.splitRange(name); first > 0 && offset == 0 && limit == 0 {
+		name, offset = path, first
+		if last > 0 {
+			if limit = last - first + 1; limit < 1 {
+				w.throw("readFile: the lines %d-%d are none", first, last)
+			}
+		}
+	}
+	text, err := w.readText(name, offset, limit)
 	if err != nil {
 		w.throw("readFile: %v", err)
 	}
@@ -268,7 +279,7 @@ func (w *wsRun) writeFile(name string, content string) bool {
 // A find that matches nothing, or matches in more places than the caller
 // realised, is a mistaken edit: refusing it costs one turn, while making it
 // costs a wrong file the agent believes is right.
-func (w *wsRun) editText(rel, find string, all bool) (text string, count int, err error) {
+func (w *wsRun) editText(rel, find, replace string, all bool) (text string, count int, err error) {
 	data, err := w.b.ReadFile(rel)
 	if err != nil {
 		return "", 0, fmt.Errorf("editFile: %v", err)
@@ -277,7 +288,13 @@ func (w *wsRun) editText(rel, find string, all bool) (text string, count int, er
 	count = strings.Count(text, find)
 	switch {
 	case count == 0:
-		return "", 0, fmt.Errorf("editFile: %s does not contain that text", rel)
+		msg := fmt.Sprintf("editFile: %s does not contain that text", rel)
+		if i := strings.Index(text, replace); i >= 0 && len(strings.TrimSpace(replace)) >= 10 {
+			msg += fmt.Sprintf(". It has the replacement already, at line %d", 1+strings.Count(text[:i], "\n"))
+		} else if near := nearest(text, find); near != "" {
+			msg += ". " + near
+		}
+		return "", 0, errors.New(msg)
 	case count > 1 && !all:
 		return "", 0, fmt.Errorf("editFile: that text appears %d times in %s — include more surrounding context to identify one, or pass {all: true}", count, rel)
 	}
@@ -286,7 +303,7 @@ func (w *wsRun) editText(rel, find string, all bool) (text string, count int, er
 
 // validateEdit is validateWrite's counterpart; on a replay the text it would
 // count is the text the recorded edit replaced, so it is not looked for.
-func (w *wsRun) validateEdit(name, find string, opts map[string]any, replayed bool) error {
+func (w *wsRun) validateEdit(name, find, replace string, opts map[string]any, replayed bool) error {
 	rel, err := w.rel(name)
 	if err != nil {
 		return fmt.Errorf("editFile: %v", err)
@@ -300,7 +317,7 @@ func (w *wsRun) validateEdit(name, find string, opts map[string]any, replayed bo
 	if err := w.requireRead("editFile", rel); err != nil {
 		return err
 	}
-	_, _, err = w.editText(rel, find, optBool(opts, "all"))
+	_, _, err = w.editText(rel, find, replace, optBool(opts, "all"))
 	return err
 }
 
@@ -310,7 +327,7 @@ func (w *wsRun) editFile(name, find, replace string, opts map[string]any) int {
 		w.throw("editFile: %v", err)
 	}
 	all := optBool(opts, "all")
-	text, count, err := w.editText(rel, find, all)
+	text, count, err := w.editText(rel, find, replace, all)
 	if err != nil {
 		w.throw("%v", err)
 	}
@@ -339,6 +356,43 @@ func (w *wsRun) editFile(name, find, replace string, opts map[string]any) int {
 		Summary: fmt.Sprintf("editFile: %s (%d replacement(s))", rel, replaced),
 	})
 	return replaced
+}
+
+// validateDelete is validateWrite's counterpart. Only one file at a time: a
+// directory would take along what nobody looked at, and a link points to
+// something else than its name says.
+func (w *wsRun) validateDelete(name string, replayed bool) error {
+	rel, err := w.rel(name)
+	if err != nil {
+		return fmt.Errorf("deleteFile: %v", err)
+	}
+	if err := w.refuse("deleteFile", rel); err != nil || replayed {
+		return err // it is gone already when this is a replay
+	}
+	info, err := w.b.Lstat(rel)
+	switch {
+	case err != nil:
+		return fmt.Errorf("deleteFile: %v", err)
+	case info.IsDir():
+		return fmt.Errorf("deleteFile: %s is a directory; delete its files one by one", rel)
+	case !info.Mode().IsRegular():
+		return fmt.Errorf("deleteFile: %s is a link or a special file, which this function leaves alone", rel)
+	}
+	return w.requireRead("deleteFile", rel)
+}
+
+func (w *wsRun) deleteFile(name string) bool {
+	// Again, because an approval can take a minute.
+	if err := w.validateDelete(name, false); err != nil {
+		w.throw("%v", err)
+	}
+	rel, _ := w.rel(name)
+	w.beforeWrite(rel)
+	if err := w.b.Remove(rel); err != nil {
+		w.throw("deleteFile: %v", err)
+	}
+	w.sb.Emit(sandbox.Event{Kind: sandbox.EventFileWrite, Summary: "deleteFile: " + rel})
+	return true
 }
 
 // --- searching ------------------------------------------------------

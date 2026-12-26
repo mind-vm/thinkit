@@ -46,10 +46,12 @@ const (
 // it over SimState.
 type wsBackend interface {
 	Stat(name string) (fs.FileInfo, error)
+	Lstat(name string) (fs.FileInfo, error)
 	ReadFile(name string) ([]byte, error)
 	FS() fs.FS
 	MkdirAll(name string, perm os.FileMode) error
 	WriteFile(name string, data []byte, perm os.FileMode) error
+	Remove(name string) error
 }
 
 // wsRun is one call's view of the workspace: the shared options plus the tree
@@ -151,6 +153,8 @@ func (w *workspace) simulateFor(name string) func(sandbox.Call, *sandbox.SimStat
 			return r.writeFile(c.String(0), text), nil
 		case "editFile":
 			return r.editFile(c.String(0), c.String(1), c.String(2), c.Map(3)), nil
+		case "deleteFile":
+			return r.deleteFile(c.String(0)), nil
 		case "listDir":
 			return r.listDir(c.String(0)), nil
 		case "glob":
@@ -186,6 +190,23 @@ func (t simTree) Stat(name string) (fs.FileInfo, error) {
 		return nil, err
 	}
 	return m.info(name), nil
+}
+
+// Lstat is Stat: the virtual tree has no links.
+func (t simTree) Lstat(name string) (fs.FileInfo, error) {
+	m := t.files()
+	if err := m.missing("lstatat", name); err != nil {
+		return nil, err
+	}
+	return m.info(name), nil
+}
+
+func (t simTree) Remove(name string) error {
+	if err := t.files().missing("unlinkat", name); err != nil {
+		return err
+	}
+	t.st.Delete(simFilePrefix + name)
+	return nil
 }
 
 func (t simTree) ReadFile(name string) ([]byte, error) {
