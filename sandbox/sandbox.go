@@ -116,6 +116,8 @@ type Sandbox struct {
 	// notices are model-visible remarks about the turn that are not errors
 	// (a Map in state saved as {}); the loop collects them with TakeNotices.
 	notices []string
+	// logCut says what a cut left out, see OnLogCut.
+	logCut func(out string, from, to int) string
 	// clock is the running execution's timeout; nil outside Execute and when
 	// the timeout is disabled. Only the goroutine running the script touches
 	// the field; the clock itself is safe against its own timer goroutine.
@@ -722,6 +724,16 @@ func (s *Sandbox) saveState() (json.RawMessage, error) {
 	return json.RawMessage(encoded), nil
 }
 
+// Notice leaves a remark for the model beside the script's logs: something
+// that is no error, but that the script had no way to notice.
+func (s *Sandbox) Notice(text string) { s.notices = append(s.notices, text) }
+
+// OnLogCut lets a pack say what the bytes from..to of a turn's log are, when
+// they are over the cap and left out. Empty means it does not know, and the
+// general advice stands. "Log selectively" is no help to a script that printed
+// one file: it has to know which lines it did not get.
+func (s *Sandbox) OnLogCut(f func(out string, from, to int) string) { s.logCut = f }
+
 // TakeNotices returns, and clears, the remarks the last turn left for the
 // model: things that did not fail the script but that it would otherwise
 // find out only a turn later, from a state that is missing something.
@@ -756,7 +768,7 @@ func (s *Sandbox) joinedLogs() string {
 	for _, l := range s.logs {
 		lines = append(lines, l.Message)
 	}
-	return truncateLogs(strings.Join(lines, "\n"), s.maxLogBytes)
+	return cutLogs(strings.Join(lines, "\n"), s.maxLogBytes, s.logCut)
 }
 
 // truncateLogs bounds log output to max bytes, keeping the head and the
@@ -764,7 +776,9 @@ func (s *Sandbox) joinedLogs() string {
 // has how the script proceeded, and the tail typically has what it
 // concluded — a total, a count, the line the agent actually meant to
 // read. Head-only truncation reliably drops the one line that mattered.
-func truncateLogs(out string, max int) string {
+func truncateLogs(out string, max int) string { return cutLogs(out, max, nil) }
+
+func cutLogs(out string, max int, missing func(string, int, int) string) string {
 	if max == 0 {
 		max = DefaultMaxLogBytes
 	}
@@ -783,9 +797,13 @@ func truncateLogs(out string, max int) string {
 	for t < len(out) && !utf8.RuneStart(out[t]) {
 		t++
 	}
-	return out[:h] +
-		fmt.Sprintf("\n... (%d bytes of log output omitted — log selectively, or return data instead) ...\n", t-h) +
-		out[t:]
+	advice := "log selectively, or return data instead"
+	if missing != nil {
+		if m := missing(out, h, t); m != "" {
+			advice = m
+		}
+	}
+	return out[:h] + fmt.Sprintf("\n... (%d bytes of log output omitted — %s) ...\n", t-h, advice) + out[t:]
 }
 
 // formatValue converts a Goja value to the string the LLM sees back

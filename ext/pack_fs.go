@@ -2,13 +2,15 @@ package ext
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/mind-vm/goja"
-
 	"github.com/mind-vm/thinkit/sandbox"
 )
 
@@ -147,6 +149,8 @@ declare function grep(pattern: string, opts?: { glob?: string; limit?: number; i
 			"editFile": `editFile(path, find, replace, opts?) — Replace an exact substring in a file.
   find must occur EXACTLY once, or it throws and nothing is written — pass
   {all: true} to replace every occurrence. Returns how many were replaced.
+  Several changes at once: editFile(path, [[find, replace], ...]). They are
+  made in order, and if one fails none is.
   Prefer this over writeFile for a change to part of a file.
   Example: editFile("src/main.go", "oldName", "newName");`,
 			"deleteFile": `deleteFile(path) — Delete one file, not a directory.
@@ -229,19 +233,16 @@ declare function grep(pattern: string, opts?: { glob?: string; limit?: number; i
 				Class:    sandbox.Write,
 				Targets:  w.mutationTargets,
 				Validate: func(c sandbox.Call) error {
-					if err := requireText(c, 1, "the text to find", findAdvice); err != nil {
+					if err := requireEdits(c); err != nil {
 						return err
 					}
-					if err := requireText(c, 2, "the replacement", replaceAdvice); err != nil {
-						return err
-					}
-					return w.runFor(c).validateEdit(c.String(0), c.String(1), c.String(2), c.Map(3), c.Replayed())
+					return w.runFor(c).validateEdit(c)
 				},
 				Ask:       askToModify,
 				GrantName: workspaceWriteGrant,
 				GrantKey:  pathKey,
 				Handler: func(c sandbox.Call) (any, error) {
-					return w.real().editFile(c.String(0), c.String(1), c.String(2), c.Map(3)), nil
+					return w.real().editFile(c), nil
 				},
 			},
 			{
@@ -310,7 +311,7 @@ declare function grep(pattern: string, opts?: { glob?: string; limit?: number; i
 				},
 			},
 		},
-		Install: func(sb *sandbox.Sandbox) { w.rt, w.sb = sb.Runtime(), sb },
+		Install: func(sb *sandbox.Sandbox) { w.rt, w.sb = sb.Runtime(), sb; sb.OnLogCut(w.missingLines) },
 	}
 }
 
@@ -367,6 +368,8 @@ type workspace struct {
 	// read is every path readFile has returned this run, plus whatever
 	// PreRead named. It gates mutations under RequireReadBeforeWrite.
 	read map[string]bool
+	// shown are the latest texts reads returned, see missingLines.
+	shown []shown
 }
 
 // markRead records a path as read, so a later write may proceed.
@@ -415,10 +418,34 @@ func (w *workspace) rel(p string) (string, error) {
 	return clean, nil
 }
 
+// plain says what an error of the file system means for the script. The names
+// of system calls ("statat", "openat") mean nothing to it, and "path escapes
+// from parent" cost a script in each of four recorded sessions.
+func plain(err error) error {
+	var pe *fs.PathError
+	if !errors.As(err, &pe) {
+		return err
+	}
+	if pe.Err != nil && pe.Err.Error() == "path escapes from parent" { // os keeps the value to itself
+		return fmt.Errorf("%s leads out of the project through a link, and only files in the project can be used", pe.Path)
+	}
+	return fmt.Errorf("%s: %w", pe.Path, pe.Err)
+}
+
+func plainArgs(args []any) []any {
+	out := slices.Clone(args)
+	for i, a := range out {
+		if err, ok := a.(error); ok {
+			out[i] = plain(err)
+		}
+	}
+	return out
+}
+
 func filepathToSlash(p string) string { return strings.ReplaceAll(p, `\`, "/") }
 
 func (w *workspace) throw(format string, args ...any) {
-	panic(w.rt.NewGoError(fmt.Errorf(format, args...)))
+	panic(w.rt.NewGoError(fmt.Errorf(format, plainArgs(args)...)))
 }
 
 // refuse applies WorkspaceOptions.Refuse. It runs before requireRead and
