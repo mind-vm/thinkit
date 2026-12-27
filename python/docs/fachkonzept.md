@@ -70,6 +70,25 @@ Der verwaiste Worker lässt sich vermeiden: Jeder Lauf bekommt zwingend ein Zeit
 
 **Empfehlung:** Ist ein mitgeliefertes Rust-Programm akzeptabel, sollte gpy zuerst die Go-Schicht über Monty sein: Pool, Quoten, Host-Funktionen, Messwerte. Ein eigener Interpreter lohnt sich, wenn alles in einem reinen Go-Programm oder im selben Prozess laufen muss. Die folgenden Abschnitte zu VM, Speichermessung und Sprachumfang gelten nur für diesen zweiten Fall.
 
+### 2.2 Was Monty bei Limits und Messwerten macht
+
+Nachgelesen am 27.12.2026 in Dokumentation und Quelltext, nicht ausgeführt. Beides ist schon in Version 1.7.0 enthalten:
+
+| | Monty | gpy |
+|---|---|---|
+| **Zeit je Skript** | `max_feed_duration_secs`, ohne Wartezeit auf die Anwendung | Rechenzeit, ebenfalls ohne Wartezeit |
+| **Zeit zwischen zwei Host-Aufrufen** | `max_turn_duration_secs`, beginnt nach jedem Host-Aufruf neu | fehlt |
+| **Uhr für das Zeitlimit** | verstrichene Zeit, unter Linux wahlweise CPU-Zeit | verstrichene Zeit, CPU-Zeit wird im Worker nur gemessen |
+| **Vorgabe für Zeit und Speicher** | kein Limit | immer begrenzt |
+| **Schrittzähler** | nicht gefunden | ja |
+| **Metriken** | OpenTelemetry eingebaut: Laufzeit, Host-Aufrufe, Wartezeit im Pool, Zahl und Ende der Worker | `Usage`, `OnRun` und `pool.Stats()`, ein OpenTelemetry-Adapter ist offen (Abschnitt 7.4) |
+| **Speicherspitze je Lauf** | nicht unter den Metriken | in `Usage` |
+
+- **Zeit zwischen Host-Aufrufen:** Das Limit erkennt ein Skript, das an einer Stelle hängt, früher als das Limit für den ganzen Lauf. Für gpy lohnt es sich nur, wenn Skripte viel Rechenzeit bekommen.
+- **Namen der Metriken** (`monty.run.duration`, `monty.ext.call.duration`, `monty.pool.checkout.wait`) taugen als Vorlage für unseren Adapter.
+
+Quellen: [Limits](https://github.com/pydantic/monty/blob/main/docs/resource-limits.md), [Metriken](https://github.com/pydantic/monty/blob/main/crates/monty-pool/src/telemetry/metrics.rs).
+
 ## 3. Anforderungen aus der Arbeit mit Agenten
 
 Ein Agent ist ein anderer Nutzer als ein Mensch: Er schreibt schnell viel Code, macht typische Fehler und braucht verwertbare Rückmeldung.
