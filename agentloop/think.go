@@ -186,6 +186,7 @@ func (l *loop) think(ctx context.Context, env *runEnv, view runView) (res StepRe
 		streamOnEvent = nil
 	}
 	streamer := newResponseStreamer(streamOnEvent)
+	streamer.isScript = func(reply string) bool { _, script := l.readReply(reply); return script != "" }
 
 	// The single chokepoint where a prompt is bounded in tokens. Everything
 	// that grows it has already happened by here — rehydration, compaction,
@@ -219,6 +220,7 @@ func (l *loop) think(ctx context.Context, env *runEnv, view runView) (res StepRe
 		attribute.String(attrModel, env.model),
 	))
 	resp, err := l.cfg.LLM.Stream(llmCtx, llmReq, streamer.onChunk)
+	streamer.close()
 	if err != nil {
 		rerr := redactErr(l.cfg.Redactor, err)
 		llmSpan.RecordError(rerr)

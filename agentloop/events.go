@@ -29,8 +29,10 @@ package agentloop
 //	                  {"reason", "call", "payload"}
 //	resume            the wait ended; Content = how
 //	response          final markdown answer; Content = the answer
-//	response_chunk    streamed token from a final-text turn;
-//	                  Content = the chunk (no Args)
+//	response_chunk    more of the prose the model is writing; Content = the
+//	                  chunk (no Args). A script is never part of it. When
+//	                  execute_js follows, it was a remark before the script
+//	                  and not the answer: drop it
 //	script_chunk      more of the script the model is writing, decoded;
 //	                  ChannelTool only. A preview: the script that runs, if
 //	                  one does, is execute_js's Content

@@ -17,6 +17,7 @@ func collectChunks(chunks ...string) string {
 	for _, c := range chunks {
 		s.onChunk(c)
 	}
+	s.close()
 	return got.String()
 }
 
@@ -86,5 +87,31 @@ func TestResponseStreamer_DoneWithNoTrailingContentThenChunk(t *testing.T) {
 	got := collectChunks("DONE\n", "answer ", "in pieces")
 	if got != "answer in pieces" {
 		t.Fatalf("got %q, want %q", got, "answer in pieces")
+	}
+}
+
+// A script after a remark was streamed into the answer, code and all.
+func TestResponseStreamer_ScriptAfterRemark(t *testing.T) {
+	const remark = "Let me look at the data first, one moment please.\n"
+	const reply = remark + "```js\nlog(6 * 7)\n```\nand then we will see"
+	if got := collectChunks(reply); got != remark {
+		t.Errorf("in one chunk: %q", got)
+	}
+	if got := collectChunks(strings.Split(reply, "")...); got != remark {
+		t.Errorf("character by character: %q", got)
+	}
+}
+
+// A block that does not run belongs to the answer, wherever it stands. One at
+// the start used to silence the whole reply.
+func TestResponseStreamer_OtherBlocksAreProse(t *testing.T) {
+	for _, reply := range []string{
+		"```sql\nSELECT 1\n```\nThat is the whole query.",
+		"Use `x` and ``y`` or run this query:\n\n```sql\nSELECT 1\n```",
+		"A long enough sentence that ends in `code`",
+	} {
+		if got := collectChunks(strings.Split(reply, "")...); got != reply {
+			t.Errorf("got %q, want %q", got, reply)
+		}
 	}
 }
