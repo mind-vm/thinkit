@@ -50,6 +50,8 @@ const noTextArrived = "(no text arrived)"
 type assistantTurnArgs struct {
 	ThoughtSignatures []string `json:"thought_signatures,omitempty"`
 	Reply             string   `json:"reply,omitempty"`
+	// Reasoning is kept under Config.ReplayReasoning only.
+	Reasoning string `json:"reasoning,omitempty"`
 	// AdaptedFrom is the reply as the model sent it, when Config.ReplyAdapter
 	// rewrote it into Reply. It is evidence for a trace and never reaches a
 	// prompt: replaying it would show the model its own markup as a turn
@@ -101,6 +103,22 @@ type resultArgs struct {
 	// beside the result and not in it, because it has to reach the model as a
 	// turn of its own (see runHistory).
 	CheckIn string `json:"check_in,omitempty"`
+	// Refused is set when ScriptCheck did not let the script run.
+	Refused bool `json:"refused,omitempty"`
+	// Vars is Language.Shape after this script if it changed, on ChannelTool.
+	// There it belongs to the result: as a message of its own it read like a
+	// new request from the person, and glm-5.3-flash answered it.
+	Vars string `json:"vars,omitempty"`
+}
+
+const varsNotice = "[variables (names and types only):"
+
+// withVars puts the variables under what the script printed.
+func withVars(content, vars string) string {
+	if vars == "" {
+		return content
+	}
+	return content + "\n\n" + varsNotice + "\n" + vars + "]"
 }
 
 func decodeTurnArgs(raw json.RawMessage) assistantTurnArgs {
@@ -273,14 +291,18 @@ func runHistory(run []RunStep) []llm.Message {
 				// reconstruction there is.
 				reply = fenceScript(s.Content)
 			}
-			out = append(out, llm.Message{Role: "assistant", Content: reply, ThoughtSignatures: a.ThoughtSignatures})
+			out = append(out, llm.Message{Role: "assistant", Content: reply, ThoughtSignatures: a.ThoughtSignatures, Reasoning: a.Reasoning})
 		case "execute_js_result":
 			content := s.Content
 			if strings.TrimSpace(content) == "" {
 				content = silentResult
 			}
-			out = append(out, llm.Message{Role: "user", Content: executionResultPrefix + "\n" + content})
-			if note := decodeResultArgs(s.ToolArgs).CheckIn; note != "" {
+			r := decodeResultArgs(s.ToolArgs)
+			if n := len(out); r.Refused && n > 0 {
+				out[n-1].Reasoning = ""
+			}
+			out = append(out, llm.Message{Role: "user", Content: executionResultPrefix + "\n" + withVars(content, r.Vars)})
+			if note := r.CheckIn; note != "" {
 				out = append(out, llm.Message{Role: "user", Content: note})
 			}
 		case StepTypeCorrection:

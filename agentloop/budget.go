@@ -254,5 +254,5 @@ func (b ContextBudget) fit(messages []llm.Message) budgetFit {
 
 // cost is one message's token estimate, role framing included.
 func cost(est TokenEstimator, m llm.Message) int {
-	return est(m.Content) + messageFrameTokens
+	return est(m.Content) + est(m.Reasoning) + messageFrameTokens
 }

@@ -79,6 +79,7 @@ type Message struct {
 	// JSON, and a field that always appeared would orphan every older tape.
 	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string     `json:"tool_call_id,omitempty"`
+	Reasoning  string     `json:"reasoning,omitempty"`
 }
 
 // Response is the recorded form of llm.CompletionResponse.
@@ -107,7 +108,7 @@ type Error struct {
 func requestOf(req llm.CompletionRequest) Request {
 	msgs := make([]Message, len(req.Messages))
 	for i, m := range req.Messages {
-		msgs[i] = Message{Role: m.Role, Content: m.Content, ThoughtSignatures: m.ThoughtSignatures, ToolCalls: callsOf(m.ToolCalls), ToolCallID: m.ToolCallID}
+		msgs[i] = Message{Role: m.Role, Content: m.Content, ThoughtSignatures: m.ThoughtSignatures, ToolCalls: callsOf(m.ToolCalls), ToolCallID: m.ToolCallID, Reasoning: m.Reasoning}
 	}
 	out := Request{Model: req.Model, Temperature: req.Temperature, MaxTokens: req.MaxTokens, Messages: msgs}
 	for _, t := range req.Tools {

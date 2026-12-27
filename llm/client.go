@@ -34,6 +34,13 @@ type Message struct {
 	// turns starts replying with nothing, or with a call to a function
 	// it was never offered.
 	ThoughtSignatures []string
+
+	// Reasoning is what the model thought before this assistant reply
+	// (CompletionResponse.Reasoning), sent back as reasoning_content. Some
+	// models are served to expect it between their own tool calls: without
+	// it glm-5.3-flash thinks the same thoughts again after every result.
+	// Leave it empty for hosts that refuse the field.
+	Reasoning string
 }
 
 // Image is one picture, such as image/png.

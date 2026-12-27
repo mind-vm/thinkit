@@ -216,7 +216,7 @@ func toToolChannel(in []llm.Message, tool string) []llm.Message {
 		}
 		id := fmt.Sprintf("s%08d", i)
 		out = append(out, llm.Message{
-			Role: "assistant", Content: prose, ThoughtSignatures: m.ThoughtSignatures,
+			Role: "assistant", Content: prose, ThoughtSignatures: m.ThoughtSignatures, Reasoning: m.Reasoning,
 			ToolCalls: []llm.ToolCall{{ID: id, Name: tool, Arguments: codeArguments(script)}},
 		})
 		result := answeredResult

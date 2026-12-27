@@ -243,6 +243,15 @@ type Config struct {
 	// run, under RequireScript only once a script has run.
 	Channel Channel
 
+	// ReplayReasoning sends the model's thoughts back with the replies they
+	// led to (llm.Message.Reasoning). They are stored with the step, redacted
+	// like the reply. It is a choice per model: glm-5.3-flash needed half the
+	// time and calls with it, and other hosts refuse the field.
+	//
+	// It also keeps a mistaken thought alive. A script that ScriptCheck
+	// refused is therefore shown without them.
+	ReplayReasoning bool
+
 	// Language is what the model writes its scripts in; nil is JavaScript.
 	// It cannot be combined with UserOutput or ReplyAdapter, which speak
 	// JavaScript.
