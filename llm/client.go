@@ -72,6 +72,13 @@ type CompletionRequest struct {
 	// ignore the field, so a caller must be able to read a reply without
 	// calls.
 	Tools []Tool
+	// StablePrefix says that the first StablePrefix messages will be sent
+	// again unchanged in front of the next request, and that what follows
+	// them will not, as far as the caller can tell. Only the caller knows this, and a provider that caches
+	// up to a marked place needs it: a mark behind a message that is
+	// different every time is paid for and never read. Zero is unknown. It is
+	// a hint about cost, never about meaning, so a Client may ignore it.
+	StablePrefix int
 	// OnToolCall, when set, is told by Stream what arrives of the calls, as
 	// onChunk is of the content. It sits here and not in Stream's signature
 	// so that every existing Client still is one; a Client that ignores it

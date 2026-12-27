@@ -179,6 +179,13 @@ A failed request is retried up to three times by default — set
 `OPENAI_MAX_RETRIES` (or `llm.Config.MaxRetries`) to tune that, or to
 `0` to turn retrying off entirely.
 
+Claude models cache a prompt only up to a mark, so for them (a model name
+containing `claude`) the client sends one behind the system prompt and one
+behind the part of the conversation the next turn repeats
+(`CompletionRequest.StablePrefix`, which the loop fills in). Set
+`OPENAI_CACHE_MARKS=off` (or `llm.Config.NoCacheMarks`) for a host that
+rejects `cache_control`.
+
 ### Scripts and state
 
 The model writes plain scripts. Data it wants to keep goes into `state`

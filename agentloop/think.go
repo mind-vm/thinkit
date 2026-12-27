@@ -21,7 +21,10 @@ import (
 // state. Every message in it comes from a step or from state, never from a
 // variable of the process that happens to be driving — that is what makes a
 // run resumable and what the golden test holds the loop to.
-func (l *loop) prompt(env *runEnv) []llm.Message {
+//
+// digest reports that the last message is that digest, which is the one
+// message the next turn will not send again.
+func (l *loop) prompt(env *runEnv) (messages []llm.Message, digest bool) {
 	history := make([]llm.Message, 0, len(env.prior)+len(env.run)*2)
 	history = append(history, env.prior...)
 	history = append(history, runHistory(env.run)...)
@@ -37,7 +40,7 @@ func (l *loop) prompt(env *runEnv) []llm.Message {
 	if l.cfg.Channel != ChannelTool {
 		history = elideStaleCode(history, len(env.prior)+1)
 	}
-	messages := append([]llm.Message{{Role: "system", Content: env.sysPrompt}}, history...)
+	messages = append([]llm.Message{{Role: "system", Content: env.sysPrompt}}, history...)
 	if l.cfg.Language != nil {
 		silent := executionResultPrefix + "\n" + silentResult
 		for i := range messages {
@@ -64,7 +67,35 @@ func (l *loop) prompt(env *runEnv) []llm.Message {
 			env.dataBytes += delta
 		}
 	}
-	return messages
+	return messages, shape != ""
+}
+
+// stablePrefix is how many of the messages sent, counted from the front, the
+// next turn sends again as they are (llm.CompletionRequest.StablePrefix).
+func (l *loop) stablePrefix(sent []llm.Message, digest, trimmed bool) int {
+	if trimmed {
+		// The next turn drops more and its marker counts differently, so
+		// everything behind the system prompt moves.
+		return 1
+	}
+	n := len(sent)
+	if digest {
+		n--
+	}
+	if l.cfg.Channel == ChannelTool {
+		return n
+	}
+	// On the text channel the newest script is elided once there is a newer
+	// one (elideStaleCode), so what is stable ends in front of it.
+	for i := n - 1; i > 0; i-- {
+		if sent[i].Role == "assistant" {
+			if ExtractJSBlock(sent[i].Content) != "" {
+				return i
+			}
+			break
+		}
+	}
+	return n
 }
 
 // turnArgs is the ToolArgs of a script or correction step. The reply is
@@ -146,7 +177,9 @@ func (l *loop) think(ctx context.Context, env *runEnv, view runView) (res StepRe
 	// that grows it has already happened by here — rehydration, compaction,
 	// this run's own turns, elision, the state digest — so this is the only
 	// place the real size is knowable.
-	messages := l.fitBudget(l.prompt(env), req, turnSpan)
+	prompt, digest := l.prompt(env)
+	fit := l.fitBudget(prompt, req, turnSpan)
+	messages := fit.Messages
 
 	llmReq := llm.CompletionRequest{Messages: messages, Model: env.model}
 	if l.cfg.Channel != ChannelTool {
@@ -157,6 +190,11 @@ func (l *loop) think(ctx context.Context, env *runEnv, view runView) (res StepRe
 		llmReq.Messages, llmReq.Tools = toToolChannel(messages, l.scriptTag()), l.tools()
 		llmReq.OnToolCall = onToolCall
 	}
+	stableIn := messages
+	if l.cfg.Channel == ChannelTool {
+		stableIn = llmReq.Messages
+	}
+	llmReq.StablePrefix = l.stablePrefix(stableIn, digest, fit.Dropped > 0)
 	// Reserve is only a guarantee if the completion is actually held to it;
 	// left unset, a long answer overruns the room the trim just made for it.
 	if outCap, ok := l.cfg.ContextBudget.completionCap(); ok {

@@ -72,10 +72,14 @@ type Config struct {
 	// header from the upstream overrides both. Zero uses the package
 	// default (500ms).
 	RetryBaseDelay time.Duration
+
+	// NoCacheMarks sends Claude models requests without cache marks, for a
+	// host that rejects them. See cacheMarks.
+	NoCacheMarks bool
 }
 
 // ConfigFromEnv reads OPENAI_API_KEY / OPENAI_CHAT_MODEL / OPENAI_BASE_URL /
-// OPENAI_REASONING_EFFORT / OPENAI_MAX_RETRIES.
+// OPENAI_REASONING_EFFORT / OPENAI_MAX_RETRIES / OPENAI_CACHE_MARKS.
 //
 //	OPENAI_API_KEY          — required to actually build a client.
 //	OPENAI_CHAT_MODEL       — default "gpt-4o-mini"; override to match
@@ -91,12 +95,14 @@ type Config struct {
 //	OPENAI_MAX_RETRIES      — optional; retries after a failed attempt,
 //	                          default 3. "0" disables retrying. A value
 //	                          that isn't an integer is ignored.
+//	OPENAI_CACHE_MARKS      — optional; "off" sets Config.NoCacheMarks.
 func ConfigFromEnv() Config {
 	cfg := Config{
 		APIKey:          os.Getenv("OPENAI_API_KEY"),
 		ChatModel:       envOr("OPENAI_CHAT_MODEL", defaultChatModel),
 		BaseURL:         envOr("OPENAI_BASE_URL", defaultBaseURL),
 		ReasoningEffort: os.Getenv("OPENAI_REASONING_EFFORT"),
+		NoCacheMarks:    os.Getenv("OPENAI_CACHE_MARKS") == "off",
 	}
 	// "0" has to mean "no retries", but Config's zero value means
 	// "use the default" — so map an explicit 0 onto the negative
@@ -138,6 +144,7 @@ type openAIClient struct {
 	maxRetries      int
 	retryBaseDelay  time.Duration
 	idleTimeout     time.Duration // <= 0: no idle watchdog on a stream
+	noCacheMarks    bool
 }
 
 // NewOpenAI builds a Client from cfg. Returns an error if both APIKey
@@ -181,6 +188,7 @@ func NewOpenAI(cfg Config) (Client, error) {
 		maxRetries:      maxRetries,
 		retryBaseDelay:  retryBaseDelay,
 		idleTimeout:     idle,
+		noCacheMarks:    cfg.NoCacheMarks,
 	}, nil
 }
 
@@ -200,7 +208,7 @@ func (c *openAIClient) Complete(ctx context.Context, req CompletionRequest) (Com
 	model := orDefault(req.Model, c.chatModel)
 	wire := chatRequest{
 		Model:           model,
-		Messages:        buildMessages(req.Messages),
+		Messages:        c.messages(model, req),
 		Tools:           buildTools(req.Tools),
 		ReasoningEffort: c.reasoningEffort,
 		Temperature:     req.Temperature,
@@ -228,7 +236,7 @@ func (c *openAIClient) Stream(ctx context.Context, req CompletionRequest, onChun
 	model := orDefault(req.Model, c.chatModel)
 	wire := chatRequest{
 		Model:           model,
-		Messages:        buildMessages(req.Messages),
+		Messages:        c.messages(model, req),
 		Tools:           buildTools(req.Tools),
 		ReasoningEffort: c.reasoningEffort,
 		Temperature:     req.Temperature,
@@ -567,10 +575,72 @@ type contentPart struct {
 	Type     string    `json:"type"`
 	Text     string    `json:"text,omitempty"`
 	ImageURL *imageURL `json:"image_url,omitempty"`
+
+	CacheControl *cacheControl `json:"cache_control,omitempty"`
+}
+
+type cacheControl struct {
+	Type string `json:"type"`
 }
 
 type imageURL struct {
 	URL string `json:"url"`
+}
+
+// messages is the request's messages as they go on the wire.
+func (c *openAIClient) messages(model string, req CompletionRequest) []chatMessage {
+	out := buildMessages(req.Messages)
+	if !c.noCacheMarks && strings.Contains(strings.ToLower(model), "claude") {
+		cacheMarks(out, req.StablePrefix)
+	}
+	return out
+}
+
+// cacheMarks marks where Claude's prompt cache is to end: behind the system
+// prompt, which other sessions share, and behind the stable prefix, which the
+// next turn reads back. Most providers find a repeated prefix by themselves;
+// Claude caches only up to a mark. Gateways pass the mark on in this shape
+// (Eden AI, OpenRouter, LiteLLM), but only Claude models get it, because it
+// turns the content into a list, and not every other host takes one there.
+//
+// An unknown prefix gets no mark at all: writing the cache costs a quarter
+// more than plain input, and a single call has nobody to read it.
+func cacheMarks(ms []chatMessage, stable int) {
+	if stable <= 0 {
+		return
+	}
+	if ms[0].Role == "system" {
+		markCache(&ms[0])
+	}
+	// A call without prose has no text to carry the mark, so it moves to the
+	// message before.
+	for i := min(stable, len(ms)) - 1; i > 0; i-- {
+		if markCache(&ms[i]) {
+			return
+		}
+	}
+}
+
+func markCache(m *chatMessage) bool {
+	mark := &cacheControl{Type: "ephemeral"}
+	switch c := m.Content.(type) {
+	case string:
+		// The upstream rejects a mark on an empty block.
+		if strings.TrimSpace(c) == "" {
+			return false
+		}
+		m.Content = []contentPart{{Type: "text", Text: c, CacheControl: mark}}
+		return true
+	case []contentPart:
+		// On the text and not on the images behind it: that is the block
+		// every gateway reads the mark from.
+		if strings.TrimSpace(c[0].Text) == "" {
+			return false
+		}
+		c[0].CacheControl = mark
+		return true
+	}
+	return false
 }
 
 func buildMessages(in []Message) []chatMessage {

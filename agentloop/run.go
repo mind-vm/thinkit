@@ -672,7 +672,7 @@ func redactEvent(r *redact.Redactor, evt RunEvent) RunEvent {
 }
 
 // fitBudget applies Config.ContextBudget to one turn's assembled
-// request, returning what to send.
+// request, returning what to send and how much was dropped for it.
 //
 // A trim is reported, never silent: dropping the early conversation is
 // exactly the kind of degradation that otherwise shows up much later
@@ -680,10 +680,10 @@ func redactEvent(r *redact.Redactor, evt RunEvent) RunEvent {
 // the numbers an operator needs to decide whether to raise the window,
 // register fewer packs, or lower HistoryWindow so compaction — which
 // preserves meaning, unlike this — does the work instead.
-func (l *loop) fitBudget(messages []llm.Message, req RunRequest, span trace.Span) []llm.Message {
+func (l *loop) fitBudget(messages []llm.Message, req RunRequest, span trace.Span) budgetFit {
 	fit := l.cfg.ContextBudget.fit(messages)
 	if !l.cfg.ContextBudget.enabled() {
-		return fit.Messages
+		return fit
 	}
 	span.SetAttributes(
 		attribute.Int(attrBudgetTokens, fit.Tokens),
@@ -712,7 +712,7 @@ func (l *loop) fitBudget(messages []llm.Message, req RunRequest, span trace.Span
 				fit.Tokens, l.cfg.ContextBudget.allowance()),
 		})
 	}
-	return fit.Messages
+	return fit
 }
 
 // compactHistory hands the rehydrated history to Config.Compactor,
