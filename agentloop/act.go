@@ -60,11 +60,13 @@ func (l *loop) act(ctx context.Context, env *runEnv, view runView) (StepResult, 
 	var ret json.RawMessage
 	var execErr error
 	var effects []string
+	refused := false
 	if l.cfg.ScriptCheck != nil {
 		if err := l.cfg.ScriptCheck(jsCode); err != nil {
 			// Reported like a throw so the retry hint, same-error notice and
 			// "state is unchanged" all apply, but nothing has run.
 			execErr = fmt.Errorf("script check: %w", err)
+			refused = true
 		}
 	}
 	lang := l.cfg.Language
@@ -115,7 +117,7 @@ func (l *loop) act(ctx context.Context, env *runEnv, view runView) (StepResult, 
 	}
 
 	resultContent := logs
-	var result resultArgs
+	result := resultArgs{Refused: refused}
 	if execErr != nil {
 		// A failing turn must NOT destroy the carry — keep the state so the
 		// model can fix its code and retry with what it already built. The
@@ -139,7 +141,7 @@ func (l *loop) act(ctx context.Context, env *runEnv, view runView) (StepResult, 
 			hint = l.cfg.RetryHint(clean)
 		}
 		if hint == "" && !final {
-			hint = retryHintForError(clean)
+			hint = l.say(retryHintForError(clean))
 		}
 		if hint != "" && !final {
 			resultContent += "\n\nRETRY HINT: " + hint
@@ -222,6 +224,11 @@ func (l *loop) act(ctx context.Context, env *runEnv, view runView) (StepResult, 
 		}
 	}
 
+	if l.varsInResults() {
+		if vars := lang.Shape(env.state); vars != lang.Shape(stateIn) {
+			result.Vars = l.cfg.Redactor.Apply(vars)
+		}
+	}
 	resultArgsJSON, err := json.Marshal(result)
 	if err != nil {
 		resultArgsJSON = json.RawMessage(`{}`)

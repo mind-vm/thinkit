@@ -86,6 +86,8 @@ func (l *loop) say(text string) string {
 		return text
 	}
 	return strings.NewReplacer(
+		"through the Sandbox API", "with the functions inside your script",
+		"under Sandbox API", "under Functions inside your script",
 		"JavaScript", l.cfg.Language.Name(),
 		"javascript", l.scriptTag(),
 		"what it kept is in state", "its variables are kept",
@@ -109,7 +111,12 @@ func (l *loop) systemPrompt(persona string, sb *sandbox.Sandbox) string {
 	if protocol == "" {
 		protocol = lang.Protocol(l.cfg.Channel == ChannelTool)
 	}
-	return composeSystemPrompt(protocol, l.cfg.Channel, false, persona, lang.API(sb))
+	out := composeSystemPrompt(protocol, l.cfg.Channel, false, persona, "")
+	if api := lang.API(sb); api != "" {
+		// "Sandbox API" with a list of signatures reads like a list of tools.
+		out += "\n\n## Functions inside your script\n\n" + api
+	}
+	return out
 }
 
 // tools is what ChannelTool offers.

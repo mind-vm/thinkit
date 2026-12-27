@@ -80,6 +80,7 @@ func replay(steps []RunStep) ([]llm.Message, []int64) {
 		msg := llm.Message{Role: role, Content: text}
 		if role == "assistant" {
 			msg.ThoughtSignatures = signaturesFrom(step.ToolArgs)
+			msg.Reasoning = decodeTurnArgs(step.ToolArgs).Reasoning
 		}
 		out = append(out, msg)
 		stepOf = append(stepOf, step.Seq)
@@ -129,7 +130,7 @@ func stepToTurn(step RunStep) (role, text string, ok bool) {
 	case "execute_js":
 		return "assistant", fenceScript(step.Content), true
 	case "execute_js_result":
-		return "user", executionResultPrefix + "\n" + step.Content, true
+		return "user", executionResultPrefix + "\n" + withVars(step.Content, decodeResultArgs(step.ToolArgs).Vars), true
 	default:
 		return "", "", false
 	}

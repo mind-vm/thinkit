@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -44,8 +45,8 @@ func (l *loop) prompt(env *runEnv) (messages []llm.Message, digest bool) {
 	if l.cfg.Language != nil {
 		silent := executionResultPrefix + "\n" + silentResult
 		for i := range messages {
-			if messages[i].Content == silent {
-				messages[i].Content = l.say(silent)
+			if rest, ok := strings.CutPrefix(messages[i].Content, silent); ok && (rest == "" || strings.HasPrefix(rest, "\n\n"+varsNotice)) {
+				messages[i].Content = l.say(silent) + rest
 			}
 		}
 	}
@@ -58,6 +59,9 @@ func (l *loop) prompt(env *runEnv) (messages []llm.Message, digest bool) {
 	} else {
 		shape, label = lang.Shape(env.state), "variables (names and types only):\n"
 	}
+	if shape != "" && l.varsInResults() && slices.ContainsFunc(history, func(m llm.Message) bool { return strings.Contains(m.Content, varsNotice) }) {
+		return messages, false // the results say it
+	}
 	if shape != "" {
 		messages = append(messages, llm.Message{
 			Role:    "user",
@@ -68,6 +72,13 @@ func (l *loop) prompt(env *runEnv) (messages []llm.Message, digest bool) {
 		}
 	}
 	return messages, shape != ""
+}
+
+// varsInResults reports whether a script's result says what the variables are.
+// The digest behind the conversation is then only for what no result in the
+// prompt tells: an InitialState, or variables from before a compaction.
+func (l *loop) varsInResults() bool {
+	return l.cfg.Channel == ChannelTool && l.cfg.Language != nil
 }
 
 // stablePrefix is how many of the messages sent, counted from the front, the
@@ -108,8 +119,11 @@ func (l *loop) turnArgs(kind, reply string, sigs []string, tokens CallTokens) js
 // scriptArgs is turnArgs for a script step, which also carries the clock and
 // seed its run will see. They are drawn here, when the script is stored,
 // because the step is the only thing a later re-run can read them from.
-func (l *loop) scriptArgs(reply, adaptedFrom string, sigs []string, tokens CallTokens) json.RawMessage {
+func (l *loop) scriptArgs(reply, adaptedFrom, reasoning string, sigs []string, tokens CallTokens) json.RawMessage {
 	a := assistantTurnArgs{Reply: l.cfg.Redactor.Apply(reply), ThoughtSignatures: sigs, CallTokens: &tokens}
+	if l.cfg.ReplayReasoning {
+		a.Reasoning = l.cfg.Redactor.Apply(reasoning)
+	}
 	if adaptedFrom != "" {
 		a.AdaptedFrom = l.cfg.Redactor.Apply(adaptedFrom)
 	}
@@ -371,7 +385,7 @@ func (l *loop) think(ctx context.Context, env *runEnv, view runView) (res StepRe
 	// blocks around the fence, and the prompt replays the prose.
 	if err := l.write(ctx, env, RunStep{
 		StepType: "execute_js", Content: jsCode,
-		ToolArgs: l.scriptArgs(replyText, adaptedFrom, sigs, spent),
+		ToolArgs: l.scriptArgs(replyText, adaptedFrom, resp.Reasoning, sigs, spent),
 	}); err != nil {
 		return StepResult{Outcome: OutcomeContinue}, err
 	}

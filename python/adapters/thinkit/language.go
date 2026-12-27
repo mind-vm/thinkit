@@ -49,7 +49,11 @@ const (
 - Variables and imports stay for the next script. Functions and classes do not: define them again.
 - print() what you need to read yourself: counts, names, small samples, not whole datasets.
 - Python 3.14 with pure standard modules (json, re, math, datetime, collections, statistics, ...). No open(), os, async or packages.
-- The functions declared below are built in. Import a module only where it says so.`
+- `
+	textRule = "The functions declared below are there without an import, like print()."
+	// Told only that they are "built in", glm-5.3-flash took edit_file for a
+	// tool of its own and waited for a way to call it, for a hundred scripts.
+	toolRule = "There is exactly one tool, python. The functions declared below exist only inside your script, like print(), and without an import: write the call into the script. There is no other way to call them."
 )
 
 func (l *Language) Protocol(native bool) string {
@@ -58,9 +62,9 @@ func (l *Language) Protocol(native bool) string {
 		r = strings.Replace(r, "No open(), os, async or packages.", "open(), os and pathlib reach the project's text files and nothing else. No subprocess, async or packages.", 1)
 	}
 	if native {
-		return toolProtocol + r
+		return toolProtocol + r + toolRule
 	}
-	return textProtocol + r
+	return textProtocol + r + textRule
 }
 
 var missing = regexp.MustCompile(`^module '([\w.]+)' (?:is not available|has no attribute '(\w+)')`)

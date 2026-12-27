@@ -445,6 +445,8 @@ type chatMessage struct {
 	ToolCallID string         `json:"tool_call_id,omitempty"`
 
 	ProviderSpecificFields *providerFields `json:"provider_specific_fields,omitempty"`
+
+	ReasoningContent string `json:"reasoning_content,omitempty"`
 }
 
 type chatTool struct {
@@ -666,6 +668,9 @@ func buildMessages(in []Message) []chatMessage {
 		// is omitted otherwise, so hosts that do not know it never see it.
 		if msg.Role == "assistant" && len(m.ThoughtSignatures) > 0 {
 			msg.ProviderSpecificFields = &providerFields{ThoughtSignatures: m.ThoughtSignatures}
+		}
+		if msg.Role == "assistant" {
+			msg.ReasoningContent = m.Reasoning
 		}
 		out = append(out, msg)
 	}
