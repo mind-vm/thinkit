@@ -213,6 +213,22 @@ func TestTimeoutIsReportedNotThrown(t *testing.T) {
 	}
 }
 
+// A command has a limit of its own. Counted against the script's, a long one
+// lost its output the moment it returned, even when it had succeeded.
+func TestACommandDoesNotUseUpTheScriptsTime(t *testing.T) {
+	sb, _ := execAt(t, ext.ExecOptions{}, sandbox.AllowAll)
+	sb.SetExecTimeout(300 * time.Millisecond)
+
+	if got := run(t, sb, `return exec(["sh", "-c", "sleep 1; echo done"]).stdout.trim();`); got != `"done"` {
+		t.Errorf("a command that ended: %s", got)
+	}
+	got := run(t, sb, `const r = exec(["sh", "-c", "echo begun; sleep 30"], { timeoutMs: 1000 });
+	return { out: r.stdout.trim(), timedOut: r.timedOut };`)
+	if got != `{"out":"begun","timedOut":true}` {
+		t.Errorf("a command that was stopped: %s", got)
+	}
+}
+
 // A script cannot raise its own ceiling past what the caller allowed.
 func TestTimeoutIsClamped(t *testing.T) {
 	sb, _ := execAt(t, ext.ExecOptions{MaxTimeout: 500 * time.Millisecond}, sandbox.AllowAll)

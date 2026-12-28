@@ -123,6 +123,32 @@ func TestFilesStayInTheirRoot(t *testing.T) {
 	}
 }
 
+type fsWithAdvice struct{ *gpy.MemFS }
+
+func (fsWithAdvice) Outside(string) string { return "Use run()." }
+
+// "False" would claim that there is no such file, and nobody looked.
+func TestAFileOutsideOfTheRootIsNotCalledMissing(t *testing.T) {
+	m, err := gpy.NewMemFS(map[string]string{"a.txt": "a"})
+	must(t, err)
+	h := withFiles(t, fsWithAdvice{m}, "/home/me")
+	for _, src := range []string{
+		"import os\nos.path.exists('/etc/passwd')",
+		"import os\nos.path.isdir('../x')",
+		"import os\nos.path.isfile(os.path.expanduser('~/x'))",
+		"from pathlib import Path\nPath('/etc').exists()",
+		"open('~/x', 'w')",
+	} {
+		if _, err := run(t, src, gpy.RunOptions{Host: h}); err == nil || !strings.Contains(err.Error(), "is outside of /home/me. Use run().") {
+			t.Errorf("%q: %v", src, err)
+		}
+	}
+	r, err := run(t, "import os\nprint(os.path.exists('b'), os.path.exists(''), os.path.isfile('/home/me/a.txt'), os.path.exists('a.txt/b'))", gpy.RunOptions{Host: h})
+	if err != nil || r.Output != "False False True False\n" {
+		t.Errorf("%q, %v", r.Output, err)
+	}
+}
+
 // CPython writes a file nobody closed as soon as it is forgotten.
 func TestForgottenFilesAreWritten(t *testing.T) {
 	m := &gpy.MemFS{}

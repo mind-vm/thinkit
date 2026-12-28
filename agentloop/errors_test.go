@@ -124,6 +124,11 @@ func TestRetryHintForError(t *testing.T) {
 			wantSubstr: "transient timeout",
 		},
 		{
+			name:       "the script's own time is up",
+			in:         "execution timeout exceeded at <eval>:1:27(6)",
+			wantSubstr: "takes as long again",
+		},
+		{
 			name:       "ReferenceError",
 			in:         "ReferenceError: fooBar is not defined",
 			wantSubstr: "Sandbox API",

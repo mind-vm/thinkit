@@ -50,6 +50,10 @@ type WorkspaceOptions struct {
 	// hold credentials. Set explicitly to add vendor trees.
 	SkipDirs []string
 
+	// Outside is added to the error for a path outside of the project. It
+	// should say what reaches such a file, if anything does.
+	Outside string
+
 	// Refuse, when it returns a non-empty reason, refuses a writeFile,
 	// editFile or deleteFile on that path outright: before the policy, and without
 	// asking anyone. It is for files no one should change by hand
@@ -409,13 +413,26 @@ func (w *workspace) rel(p string) (string, error) {
 		return ".", nil
 	}
 	if strings.HasPrefix(p, "/") || strings.HasPrefix(p, `\`) {
-		return "", fmt.Errorf("path %q is absolute; paths are relative to the project root", p)
+		return "", w.outside("path %q is absolute; paths are relative to the project root", p)
+	}
+	// There is no home directory here, and a directory named ~ in the project
+	// is not what was meant.
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		return "", w.outside("path %q is in the home directory; paths are relative to the project root", p)
 	}
 	clean := path.Clean(filepathToSlash(p))
 	if clean == ".." || strings.HasPrefix(clean, "../") {
-		return "", fmt.Errorf("path %q leaves the project root", p)
+		return "", w.outside("path %q leaves the project root", p)
 	}
 	return clean, nil
+}
+
+func (w *workspace) outside(format, p string) error {
+	err := fmt.Errorf(format, p)
+	if w.opts.Outside != "" {
+		err = fmt.Errorf("%w. %s", err, w.opts.Outside)
+	}
+	return err
 }
 
 // plain says what an error of the file system means for the script. The names

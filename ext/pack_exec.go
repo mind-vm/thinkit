@@ -25,11 +25,11 @@ type ExecOptions struct {
 	// MaxTimeout is the ceiling a script cannot raise its own timeout
 	// past. Zero uses 2 minutes.
 	//
-	// This bound is load-bearing in a way the sandbox's own execution
-	// timeout is not: that one works by interrupting the JS runtime,
-	// and a runtime blocked inside a Go call is not running JS to
-	// interrupt. While a command runs, this is the only thing bounding
-	// the turn.
+	// This bound is load-bearing: the sandbox's own execution timeout is
+	// paused while a command runs. It could not stop the command anyway, it
+	// interrupts the JS runtime, and counting the command would throw the
+	// result of a long one away the moment it returns. While a command
+	// runs, this and the run's context are all that bounds the turn.
 	MaxTimeout time.Duration
 
 	// MaxOutputBytes caps how much of each of stdout and stderr is kept,
@@ -123,7 +123,7 @@ func ExecPack(ctx context.Context, root *os.Root, opts ExecOptions) sandbox.Pack
  *  A non-zero exit is returned, not thrown: check .code. Needs permission per command. */
 declare function exec(argv: string[], opts?: {
     cwd?: string;        // relative to the project root
-    timeoutMs?: number;  // default 30000
+    timeoutMs?: number;  // default ` + fmt.Sprintf("%d, at most %d", opts.timeout().Milliseconds(), opts.maxTimeout().Milliseconds()) + `; then the command is stopped, timedOut is true and stdout has what it printed so far
     input?: string;      // written to the command's stdin
     env?: Record<string, string>;
 }): { stdout: string; stderr: string; code: number; timedOut: boolean };` + shellNote,
@@ -268,7 +268,11 @@ func (x *execer) exec(command any, opts map[string]any) map[string]any {
 	}
 
 	x.sb.Emit(sandbox.Event{Kind: sandbox.EventExec, Summary: "exec: " + display})
-	result := x.run(argv, dir, timeout, optString(opts, "input"), stringMap(opts["env"]))
+	var result map[string]any
+	_ = x.sb.WhileWaiting(func() error { // the command has its own limit, see MaxTimeout
+		result = x.run(argv, dir, timeout, optString(opts, "input"), stringMap(opts["env"]))
+		return nil
+	})
 
 	summary := fmt.Sprintf("exec: %s → exit %v", display, result["code"])
 	if result["timedOut"] == true {

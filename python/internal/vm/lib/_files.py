@@ -43,6 +43,10 @@ def _call(name, *args):
 _errors = {e.__name__: e for e in (OSError, FileNotFoundError, FileExistsError, IsADirectoryError, NotADirectoryError, PermissionError)}
 
 
+def outside(path):
+    return _call('outside', _name(path))
+
+
 def sync(path=None):
     for f in list(writing):
         if path is None or f._path == path:

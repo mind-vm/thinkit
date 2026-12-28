@@ -38,6 +38,12 @@ type FileSystem interface {
 	ReadDir(ctx context.Context, name string) ([]FileInfo, error)
 }
 
+// Outsider is a FileSystem with something to add when a script names a path
+// outside of the root, such as what reaches such a file instead.
+type Outsider interface {
+	Outside(name string) string
+}
+
 // FileInfo describes a file or directory.
 type FileInfo struct {
 	Name    string // without the directory; not needed from Stat
@@ -64,7 +70,15 @@ const filesModule = vm.HostFiles
 // Limits.Exchange bounds the size of a file.
 func (h *Host) Files(fsys FileSystem, root string) error {
 	root = path.Clean("/" + root)
-	at := func(name string) (string, error) { return inRoot(root, name) }
+	at := func(name string) (string, error) {
+		n, out, err := inRoot(root, name)
+		if o, ok := fsys.(Outsider); ok && out {
+			if more := o.Outside(name); more != "" {
+				err = Raise("PermissionError", "%s is outside of %s. %s", name, root, more)
+			}
+		}
+		return n, err
+	}
 	info := func(i FileInfo) map[string]any {
 		t := 0.0
 		if !i.ModTime.IsZero() {
@@ -101,6 +115,10 @@ func (h *Host) Files(fsys FileSystem, root string) error {
 	}
 	for sig, f := range map[string]any{
 		"def cwd() -> list": func() []any { return []any{"", root} },
+		"def outside(path: str) -> list": func(name string) []any {
+			_, out, _ := inRoot(root, name)
+			return []any{"", out}
+		},
 		"def read(path: str) -> list": on(func(ctx context.Context, name string) (any, error) {
 			if i, err := fsys.Stat(ctx, name); err != nil {
 				return nil, err
@@ -161,28 +179,33 @@ func (h *Host) Files(fsys FileSystem, root string) error {
 	return nil
 }
 
-// inRoot turns a path of a script into a name for the FileSystem.
-func inRoot(root, name string) (string, error) {
+// inRoot turns a path of a script into a name for the FileSystem, and says if
+// the path is outside of the root. So is one in a home directory: there is
+// none here, expanduser leaves the ~ in place, and a directory of that name in
+// the root is not what the script means.
+func inRoot(root, name string) (n string, outside bool, err error) {
 	switch {
 	case name == "":
-		return "", fs.ErrNotExist
+		return "", false, fs.ErrNotExist
 	case strings.ContainsRune(name, 0):
-		return "", Raise("ValueError", "embedded null byte")
+		return "", false, Raise("ValueError", "embedded null byte")
 	}
 	p := name
+	home := root != "/" && (name == "~" || strings.HasPrefix(name, "~/"))
 	if !strings.HasPrefix(p, "/") {
 		p = root + "/" + p
 	}
 	p = path.Clean(p)
 	switch {
+	case home:
 	case p == root:
-		return ".", nil
+		return ".", false, nil
 	case root == "/":
-		return p[1:], nil
+		return p[1:], false, nil
 	case strings.HasPrefix(p, root+"/"):
-		return p[len(root)+1:], nil
+		return p[len(root)+1:], false, nil
 	}
-	return "", Raise("PermissionError", "%s is outside of %s, and scripts can only use files in it", name, root)
+	return "", true, Raise("PermissionError", "%s is outside of %s, and scripts can only use files in it", name, root)
 }
 
 // outcome tells the Python side what happened: "" and the value, or the

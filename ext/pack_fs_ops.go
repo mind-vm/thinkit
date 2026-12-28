@@ -451,6 +451,10 @@ func (w *wsRun) globFiles(pattern string) []string {
 	if strings.TrimSpace(pattern) == "" {
 		w.throw("glob: a pattern is required")
 	}
+	// Matching nothing, it would read as "there is no such file".
+	if _, err := w.rel(pattern); err != nil {
+		w.throw("glob: %v", err)
+	}
 	matches, err := w.walk(pattern, func(string) bool { return true })
 	if err != nil {
 		w.throw("glob: %v", err)

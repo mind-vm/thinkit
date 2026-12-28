@@ -930,7 +930,7 @@ func (s *Sandbox) approve(spec *FuncSpec, c Call, reason string) (string, error)
 }
 
 func declinedError(spec *FuncSpec, reason string) error {
-	msg := fmt.Errorf("%s: the user declined this. Do not ask again; do it another way, or say plainly what you could not do", spec.Name)
+	msg := fmt.Errorf("%s: the user declined this call. Do not ask for it again; do it another way, or say plainly what you could not do. Only this call was declined, others are still decided one by one", spec.Name)
 	if reason != "" {
 		msg = fmt.Errorf("%w: %s", msg, reason)
 	}
