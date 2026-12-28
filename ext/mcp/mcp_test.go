@@ -21,7 +21,7 @@ import (
 // client, so the test exercises the real wire protocol rather than a
 // stand-in for it.
 func newTestServer() *sdk.Server {
-	s := sdk.NewServer(&sdk.Implementation{Name: "test", Version: "v0"}, nil)
+	s := sdk.NewServer(&sdk.Implementation{Name: "test", Version: "v0"}, &sdk.ServerOptions{Instructions: "Echo first."})
 	schema := func(props map[string]any, required ...string) map[string]any {
 		m := map[string]any{"type": "object", "properties": props}
 		if len(required) > 0 {
@@ -110,6 +110,9 @@ func TestSession_ListAndCall(t *testing.T) {
 	ctx := context.Background()
 	sess := connectInMemory(t)
 
+	if got := sess.Instructions(); got != "Echo first." {
+		t.Errorf("instructions = %q", got)
+	}
 	tools, err := sess.ListTools(ctx)
 	if err != nil {
 		t.Fatal(err)

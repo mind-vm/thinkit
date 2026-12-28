@@ -51,6 +51,15 @@ func newClient() *sdk.Client {
 // child process behind.
 func (s *Session) Close() error { return s.cs.Close() }
 
+// Instructions are what the server says about itself for the model, "" if it
+// says nothing. They are the server's words, as its tools' descriptions are.
+func (s *Session) Instructions() string {
+	if r := s.cs.InitializeResult(); r != nil {
+		return r.Instructions
+	}
+	return ""
+}
+
 // ListTools returns every tool the server offers, following pagination.
 func (s *Session) ListTools(ctx context.Context) ([]ext.MCPTool, error) {
 	var out []ext.MCPTool
