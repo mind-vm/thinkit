@@ -281,7 +281,8 @@ func (vm *VM) trace() (int64, int) {
 		t.size += 64
 		t.object(o)
 	}
-	for _, v := range vm.interned {
+	for n, v := range vm.interned {
+		t.size += int64(64 + len(n))
 		t.value(v)
 	}
 	n := 0
@@ -299,6 +300,27 @@ func (vm *VM) trace() (int64, int) {
 }
 
 const classSize = 1100
+
+// ownSize is what a class holds besides other objects and its attributes.
+func (c *Class) ownSize() int64 {
+	n := classSize - mapSize(0) + int64(len(c.name)+len(c.qual)+8*cap(c.mro)+8*cap(c.bases)+16*cap(c.order)+32*cap(c.annots)+16*cap(c.abstr)+40*cap(c.kw.names))
+	if c.cache != nil {
+		n += mapSize(len(c.cache))
+		for k := range c.cache {
+			n += int64(len(k))
+		}
+	}
+	for _, s := range c.named {
+		n += int64(16 + len(s))
+	}
+	if e := c.enum; e != nil {
+		n += 100 + mapSize(len(e.byName)) + int64(24*cap(e.members)+16*cap(e.names))
+	}
+	if c.data != nil {
+		n += int64(80 + 152*len(c.data.fields))
+	}
+	return n
+}
 
 type tracer struct {
 	epoch uint32
@@ -335,7 +357,7 @@ func (t *tracer) object(o Object) {
 		t.size += int64(48 + len(o.s))
 		return
 	case *BigInt:
-		t.size += int64(112 + o.i.BitLen()/8)
+		t.size += 112 + bigSize(o.i)
 		return
 	case *Bytes:
 		t.size += int64(48 + cap(o.b))
@@ -352,9 +374,21 @@ func (t *tracer) table(d *table) {
 	}
 }
 
+// mapSize estimates a Go map from names to values. The smallest has room for 8.
+func mapSize(n int) int64 {
+	room := 8
+	for n > room*7/8 && n > 8 {
+		room *= 2
+	}
+	return int64(48 + 48*room)
+}
+
 func (t *tracer) attrs(m map[string]Value) {
+	if m != nil {
+		t.size += mapSize(len(m))
+	}
 	for k, v := range m {
-		t.size += int64(64 + len(k))
+		t.size += int64(len(k))
 		t.value(v)
 	}
 }
@@ -383,7 +417,7 @@ func (t *tracer) scan(o Object) {
 		t.value(o.data)
 		t.object(o.cls)
 		if e := o.exc; e != nil {
-			t.size += int64(120 + 48*len(e.tb))
+			t.size += int64(120 + 40*cap(e.tb))
 			t.value(e.args)
 			t.value(e.cause)
 			t.value(e.context)
@@ -407,11 +441,16 @@ func (t *tracer) scan(o Object) {
 		t.size += 96
 		t.values(o.refs)
 	case *Class:
-		t.size += classSize
+		t.size += o.ownSize()
 		t.attrs(o.attrs)
+		t.value(o.doc)
 		for _, b := range o.bases {
 			t.object(b)
 		}
+		if o.enum != nil {
+			t.values(o.enum.members)
+		}
+		t.values(o.kw.vals)
 		if o.data != nil {
 			for _, f := range o.data.fields {
 				t.value(f.def)
@@ -422,6 +461,8 @@ func (t *tracer) scan(o Object) {
 		t.size += int64(200 + 24*len(o.slots))
 		t.values(o.slots)
 		t.attrs(o.extra)
+		t.size += int64(16*cap(o.names) + len(o.builtin))
+		t.value(o.doc)
 	case *Slice:
 		t.size += 88
 		t.value(o.lo)
@@ -432,6 +473,7 @@ func (t *tracer) scan(o Object) {
 		t.value(o.get)
 		t.value(o.set)
 		t.value(o.del)
+		t.value(o.doc)
 	case *StaticMethod:
 		t.size += 40
 		t.value(o.fn)
@@ -441,6 +483,12 @@ func (t *tracer) scan(o Object) {
 	case *Super:
 		t.size += 64
 		t.value(o.self)
+		if o.cls != nil {
+			t.object(o.cls)
+		}
+		if o.of != nil {
+			t.object(o.of)
+		}
 	case tracedObject:
 		t.size += 96
 		o.trace(t)

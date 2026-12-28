@@ -393,7 +393,7 @@ func (w *worker) execute(ctx context.Context, m *runMsg, stdout func(string)) (r
 	case m.hash != "":
 		return res, nil, errProgram
 	default:
-		if p, warnings, err = w.sources.compile(m, w.modules, host, slices.Collect(maps.Keys(inputs))); err != nil {
+		if p, warnings, err = w.sources.compile(ctx, m, w.modules, host, slices.Collect(maps.Keys(inputs))); err != nil {
 			return res, nil, err
 		}
 	}

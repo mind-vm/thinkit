@@ -39,6 +39,9 @@ type Env struct {
 	Lost    map[string]string                         // variables that could not be kept, with the reason
 	// Local returns the names bound by a local module, or nil.
 	Local func(name string) []string
+	// Stop, if set, ends the check early when it returns true. The findings are
+	// then incomplete.
+	Stop func() bool
 	// Files says that the script has files, so open() and os work.
 	Files bool
 }
@@ -56,6 +59,7 @@ type checker struct {
 	loops   int // passes of loops whose findings are not reported
 	hints   int // searches for a similar name
 	work    int // steps so far, see spend
+	look    int // when to ask Env.Stop again
 }
 
 // maxWork ends a check that takes too long, within about two seconds. A script
@@ -69,6 +73,18 @@ func (c *checker) spend(n int) {
 	if c.work += n; c.work > maxWork {
 		panic(tooMuch{})
 	}
+	if c.work >= c.look {
+		c.look = c.work + 4096
+		if c.env.Stop != nil && c.env.Stop() {
+			panic(tooMuch{})
+		}
+	}
+}
+
+// fits is assignable, at the expense of the script.
+func (c *checker) fits(dst, src *typ) bool {
+	c.spend(dst.below * src.below / 8)
+	return assignable(dst, src)
 }
 
 // mayHint tells whether to look for a similar name. That compares all names,

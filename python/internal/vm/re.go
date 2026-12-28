@@ -16,8 +16,6 @@ type Pattern struct {
 	prog  *reProg
 }
 
-const reInstSize = 160 // including filters
-
 // Match is a match object.
 type Match struct {
 	hdr
@@ -40,7 +38,7 @@ var (
 
 func (*Pattern) class() *Class     { return clsPattern }
 func (*Match) class() *Class       { return clsMatch }
-func (p *Pattern) trace(t *tracer) { t.size += int64(reInstSize * len(p.prog.ins)); t.object(p.src) }
+func (p *Pattern) trace(t *tracer) { t.size += p.prog.size; t.object(p.src) }
 func (m *Match) trace(t *tracer)   { t.size += int64(8 * len(m.caps)); t.object(m.p); t.object(m.s) }
 
 func (p *Pattern) repr(vm *VM) (string, error) {
@@ -109,6 +107,9 @@ func (vm *VM) reCompile(v Value, flags int) (*Pattern, error) {
 	if err := vm.workCheck(len(s.s)); err != nil {
 		return nil, err
 	}
+	if err := vm.reserve(int64(8 * len(s.s))); err != nil {
+		return nil, err
+	}
 	prog, fl, err := compileRe(s.s, flags)
 	if err != nil {
 		var re *reError
@@ -120,7 +121,8 @@ func (vm *VM) reCompile(v Value, flags int) (*Pattern, error) {
 		return nil, e
 	}
 	vm.work(len(prog.ins))
-	vm.charge(int64(200 + reInstSize*len(prog.ins)))
+	prog.size = prog.measure(map[*reSet]bool{})
+	vm.charge(200 + prog.size)
 	if fl&reA == 0 {
 		fl |= reU
 	}

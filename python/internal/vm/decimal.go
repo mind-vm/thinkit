@@ -79,7 +79,7 @@ var decSignals = []struct {
 func (*Decimal) class() *Class      { return clsDecimal }
 func (*decContext) class() *Class   { return clsDecContext }
 func (*signalDict) class() *Class   { return clsSignalDict }
-func (d *Decimal) trace(t *tracer)  { t.size += int64(d.c.BitLen() / 8) }
+func (d *Decimal) trace(t *tracer)  { t.size += bigSize(d.c) }
 func (*decContext) trace(t *tracer) { t.size += 64 }
 func (d *signalDict) trace(*tracer) {}
 func (d *Decimal) isTrue() bool     { return d.special() || d.c.Sign() != 0 }
@@ -105,7 +105,7 @@ func (vm *VM) decContext() *decContext {
 }
 
 func (vm *VM) decimal(d *Decimal) Value {
-	vm.charge(int64(96 + d.c.BitLen()/8))
+	vm.charge(96 + bigSize(d.c))
 	return obj(d)
 }
 

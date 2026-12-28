@@ -90,9 +90,13 @@ func (s *Session) Names() []string {
 
 // Run executes a script in the session. After a *ScriptError the session
 // stays usable; after a *LimitError or *InternalError it is lost.
-func (s *Session) Run(ctx context.Context, name, src string, opt ScriptOptions) (*Result, error) {
+func (s *Session) Run(ctx context.Context, name, src string, opt ScriptOptions) (res *Result, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	defer func() { res = s.res }() // also after a panic
+	ctx, cancel := s.opt.Limits.timeout(ctx)
+	defer cancel()
+	defer contain(&err) // of the checker or compiler; the VM has its own
 	s.res = &Result{}
 	s.record = s.res.recorder(s.opt.Limits.internal().Exchange)
 	if s.lost {
@@ -103,8 +107,11 @@ func (s *Session) Run(ctx context.Context, name, src string, opt ScriptOptions) 
 		for n := range opt.Inputs {
 			names = append(names, n)
 		}
-		var err error
-		if s.res.Warnings, err = checkFirst(name, src, CheckOptions{Modules: s.opt.Modules, Host: s.opt.Host, Inputs: names}); err != nil {
+		if s.res.Warnings, err = checkFirst(ctx, name, src, CheckOptions{Modules: s.opt.Modules, Host: s.opt.Host, Inputs: names}); err != nil {
+			if errors.As(err, new(*LimitError)) {
+				s.lost = true
+				s.vm.Close()
+			}
 			return s.res, err
 		}
 	}
@@ -113,8 +120,6 @@ func (s *Session) Run(ctx context.Context, name, src string, opt ScriptOptions) 
 		return s.res, err
 	}
 	s.globals = p.src.Main.Globals
-	ctx, cancel := s.opt.Limits.timeout(ctx)
-	defer cancel()
 	var out strings.Builder
 	s.stdout = opt.Stdout
 	if s.stdout == nil {
@@ -162,11 +167,14 @@ func (s *Session) Close() {
 }
 
 // checkFirst returns the warnings, or a *CheckError if the script has errors.
-func checkFirst(name, src string, opt CheckOptions) ([]Diagnostic, error) {
+func checkFirst(ctx context.Context, name, src string, opt CheckOptions) ([]Diagnostic, error) {
 	if _, _, err := vm.VarNames(opt.Vars); err != nil {
 		return nil, err
 	}
-	d := Check(name, src, opt)
+	d := checkUntil(ctx, name, src, opt)
+	if ctx.Err() != nil { // not all was checked
+		return nil, &LimitError{Kind: vm.LimitCanceled, Cause: ctx.Err()}
+	}
 	for _, x := range d {
 		if x.Error {
 			return nil, &CheckError{d}

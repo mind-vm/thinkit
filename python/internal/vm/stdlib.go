@@ -54,7 +54,7 @@ func initTyping() {
 			}
 			n = s
 		}
-		vm.charge(64)
+		vm.charge(int64(96 + len(n)))
 		return obj(&typeVar{name: n}), nil
 	}
 	shared("typing", map[string]NativeFn{
@@ -81,7 +81,7 @@ func initTyping() {
 			if len(a) != 2 {
 				return None, vm.raise(excTypeError, "NewType() takes 2 arguments")
 			}
-			return staticFn("NewType", ident), nil
+			return vm.native("NewType", nil, ident), nil
 		},
 		"get_origin": func(vm *VM, a []Value, kw KW) (Value, error) {
 			if len(a) == 1 {
@@ -682,6 +682,9 @@ func (p *partial) trace(t *tracer) {
 	t.value(p.fn)
 	t.values(p.args)
 	t.values(p.kw.vals)
+	for _, n := range p.kw.names {
+		t.size += int64(len(n))
+	}
 }
 func (p *partial) call(vm *VM, a []Value, kw KW) (Value, error) {
 	args := append(append(make([]Value, 0, len(p.args)+len(a)), p.args...), a...)
@@ -724,7 +727,7 @@ type cached struct {
 var clsCached = newBuiltinClass("_lru_cache_wrapper", "functools", clsObject)
 
 func (*cached) class() *Class     { return clsCached }
-func (c *cached) trace(t *tracer) { t.value(c.fn); t.object(c.d) }
+func (c *cached) trace(t *tracer) { t.value(c.fn); t.object(c.d); t.attrs(c.attrs) }
 func (c *cached) call(vm *VM, a []Value, kw KW) (Value, error) {
 	key := append([]Value(nil), a...)
 	for i, n := range kw.names {
@@ -800,6 +803,7 @@ func (vm *VM) intern(n string, v Value) {
 	if vm.interned == nil {
 		vm.interned = map[string]Value{}
 	}
+	vm.charge(int64(64 + len(n)))
 	vm.interned[n] = v
 }
 
@@ -1506,7 +1510,10 @@ func initItertools() {
 			pools = append(pools, l.items)
 		}
 		base := pools
-		pools = nil
+		if err := vm.reserve(int64(32 * rep * len(a))); err != nil {
+			return None, err
+		}
+		pools = make([][]Value, 0, rep*len(a))
 		for range rep {
 			pools = append(pools, base...)
 		}
@@ -1550,7 +1557,7 @@ func initItertools() {
 			}
 			first := true
 			items := l.items
-			return vm.funcIter(c, []Value{obj(l)}, func(vm *VM) (Value, bool, error) {
+			return vm.holding(int64(150+9*r+n), c, []Value{obj(l)}, func(vm *VM) (Value, bool, error) {
 				vm.work(r / 8)
 				if !first {
 					ok := false
@@ -1651,7 +1658,7 @@ func initItertools() {
 func (vm *VM) odometer(c *Class, refs []Value, pools [][]Value) Value {
 	ix := make([]int, len(pools))
 	first := true
-	return vm.funcIter(c, refs, func(vm *VM) (Value, bool, error) {
+	return vm.holding(int64(100+24*cap(pools)+9*len(ix)), c, refs, func(vm *VM) (Value, bool, error) {
 		vm.work(len(pools) / 8)
 		if first {
 			for _, p := range pools {

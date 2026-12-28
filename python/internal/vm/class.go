@@ -859,6 +859,7 @@ func (vm *VM) setAttrPlain(v Value, n string, x Value) error {
 		return nil
 	case *Func:
 		if o.attrs == nil {
+			vm.charge(mapSize(0))
 			o.attrs = map[string]Value{}
 		}
 		vm.charge(80)
@@ -1038,7 +1039,7 @@ func (vm *VM) makeType(a []Value, kw KW) (Value, error) {
 
 func (vm *VM) newClass(desc *Tuple, bases, kwv []Value, module string, body *fcode) (*Class, error) {
 	c := &Class{name: desc.items[0].ref.(*Str).s, module: module, qual: body.Qual, attrs: map[string]Value{}, user: true, doc: None}
-	vm.charge(classSize)
+	vm.charge(int64(classSize + len(c.name) + len(c.qual)))
 	if body.HasDoc {
 		c.doc = vm.str(body.Doc)
 	}
@@ -1127,6 +1128,7 @@ func (vm *VM) newClass(desc *Tuple, bases, kwv []Value, module string, body *fco
 		return nil, vm.raise(excTypeError, "Cannot create a consistent method resolution order (MRO) for bases %s", baseNames(c.bases))
 	}
 	c.mro = mro
+	vm.charge(int64(8 * cap(mro)))
 	if n := len(desc.items) - 2; n > 0 {
 		for i := range n {
 			c.kw.names = append(c.kw.names, desc.items[2+i].ref.(*Str).s)
@@ -1460,7 +1462,11 @@ func (a *Alias) class() *Class {
 	}
 	return clsAlias
 }
-func (a *Alias) trace(t *tracer) { t.value(a.origin); t.values(a.args) }
+func (a *Alias) trace(t *tracer) {
+	t.size += int64(24 * cap(a.args))
+	t.value(a.origin)
+	t.values(a.args)
+}
 func (a *Alias) attr(vm *VM, n string) (Value, bool, error) {
 	switch n {
 	case "__origin__":

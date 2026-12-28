@@ -459,7 +459,10 @@ func (p *Pool) Run(ctx context.Context, job Job) (*Result, error) {
 	if p.cfg.Isolation == InProcess {
 		var prog *Program
 		var warnings []Diagnostic
-		if prog, warnings, err = p.compile(&job); err == nil {
+		// Limits.Timeout covers the check, too.
+		ctx, cancel := opt.Limits.timeout(ctx)
+		defer cancel()
+		if prog, warnings, err = p.compile(ctx, &job); err == nil {
 			begin = time.Now()
 			res, err = prog.Run(ctx, *opt)
 			res.Warnings = warnings
@@ -508,11 +511,11 @@ func (p *Pool) withAbort(ctx context.Context) (context.Context, func()) {
 	return ctx, func() { stop(); cancel() }
 }
 
-func (p *Pool) compile(job *Job) (prog *Program, warnings []Diagnostic, err error) {
+func (p *Pool) compile(ctx context.Context, job *Job) (prog *Program, warnings []Diagnostic, err error) {
 	if job.Program != nil {
 		return job.Program, nil, nil
 	}
-	return p.sources.compile(&runMsg{name: job.Name, src: job.Source, check: job.Check, count: job.Count, vars: job.Vars}, p.modules, job.Host, slices.Collect(maps.Keys(job.Inputs)))
+	return p.sources.compile(ctx, &runMsg{name: job.Name, src: job.Source, check: job.Check, count: job.Count, vars: job.Vars}, p.modules, job.Host, slices.Collect(maps.Keys(job.Inputs)))
 }
 
 // finish updates the quota and the statistics.

@@ -128,7 +128,7 @@ Beides nutzt dieselbe API, dieselben Limits und dieselbe Warteschlange. Umgescha
 | Sperren durch den Kernel | ja, unter Linux | nein |
 | `WorkerMain` nötig | ja | nein |
 
-Auch im Prozess haben Skripte keinen Zugriff auf Dateien oder Netzwerk, und Speicher- und Zeitlimits greifen. Worker funktionieren ebenso in Desktop-Apps, wenn ein Absturz die App nie mitreißen darf. Unter Windows sind sie noch nicht getestet.
+Auch im Prozess haben Skripte keinen Zugriff auf Dateien oder Netzwerk, und Speicher- und Zeitlimits greifen. Müll, den Go noch nicht aufgeräumt hat, kommt zum Limit hinzu: `GOMEMLIMIT` für die App setzen. Worker funktionieren ebenso in Desktop-Apps, wenn ein Absturz die App nie mitreißen darf. Unter Windows sind sie noch nicht getestet.
 
 ```go
 pool, err := gpy.NewPool(gpy.PoolConfig{

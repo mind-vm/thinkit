@@ -273,16 +273,125 @@ func TestMemoryEstimate(t *testing.T) {
 		"decimals":   "x.append(Decimal(i) / 7)",
 		"stringio":   "f = StringIO(); f.write('abc' * 50); x.append(f)",
 		"csv":        "x.append(next(csv.reader(['a,b,c', '1,2,3'])))",
+		// Small results of large operands, and what an object holds besides
+		// other objects: names, buffers, tables.
+		"bigint sub":           "x.append(BIG + (1 << 100) - BIG)",
+		"bigint mod":           "x.append((BIG - 1) % (1 << 100))",
+		"bigint shift":         "x.append(BIG >> 199900)",
+		"decimal small":        "x.append(LONG - LONG + 1)",
+		"typevars":             "x.append(TypeVar('T' * 1000 + str(i)))",
+		"newtypes":             "x.append(NewType('T' * 1000 + str(i), int))",
+		"aliases":              "x.append(tuple[(int,) * 100])",
+		"unions":               "x.append(TypeVar('A') | TypeVar('B') | TypeVar('C') | TypeVar('D') | int)",
+		"attr names":           "setattr(p, 'x' * 1000 + str(i), i); delattr(p, 'x' * 1000 + str(i))",
+		"attr lookups":         "hasattr(p, 'x' * 1000 + str(i))",
+		"class lookups":        "hasattr(P, 'x' * 1000 + str(i))",
+		"class names":          "x.append(type('T' * 5000 + str(i), (), {}))",
+		"class attrs":          "x.append(type('T', (), {'a' * 100 + str(j): j for j in range(50)}))",
+		"class docs":           "x.append(type('T', (), {'__doc__': 'a' * 5000 + str(i)}))",
+		"subclasses":           "x.append(type('T', (x[-1] if i % 100 else P,), {}) if x else P)",
+		"class cache":          "c = type('T', (), {}); x.append(c); o = c(); [hasattr(o, 'n%d' % j) for j in range(50)]",
+		"property docs":        "x.append(property(None, None, None, 'a' * 5000 + str(i)))",
+		"properties":           "x.append(property(print))",
+		"supers":               "x.append(super(P, P(i)))",
+		"dialects":             "x.append(csv.writer(StringIO(), lineterminator='a' * 5000 + str(i)))",
+		"timezones":            "x.append(timezone(timedelta(hours=1), 'a' * 5000 + str(i)))",
+		"zones":                "x.append(ZoneInfo('Europe/Berlin'))",
+		"hashes":               "x.append(hashlib.sha512(b'a'))",
+		"hash data":            "x.append(hashlib.sha256(b'a' * 5000))",
+		"randoms":              "x.append(random.Random(1))",
+		"contexts":             "x.append(Context(prec=5))",
+		"patterns":             "x.append(re.compile('a{9}b+c%d' % i))",
+		"pattern sets":         "x.append(re.compile(CHARS + str(i)))",
+		"pattern names":        "x.append(re.compile('(?P<' + 'n' * 500 + '>a)%d' % i))",
+		"big matches":          "x.append(re.match('(a)' * 50, 'a' * 50))",
+		"partial names":        "x.append(partial(print, **{'k' * 1000 + str(i): 1}))",
+		"caches":               "f = lru_cache(lambda a: a); f(i); x.append(f)",
+		"combinations":         "x.append(itertools.combinations(range(100), 50))",
+		"permutations":         "x.append(itertools.permutations(range(100)))",
+		"products":             "x.append(itertools.product([1, 2], repeat=100))",
+		"started combinations": "c = itertools.combinations(range(100), 50); next(c); x.append(c)",
+		"started permutations": "c = itertools.permutations(range(100)); next(c); x.append(c)",
+		"started products":     "c = itertools.product([1, 2], repeat=100); next(c); x.append(c)",
+		"tees":                 "a, b = itertools.tee(range(50)); list(a); x.append(b)",
+		"cycles":               "c = itertools.cycle([i]); next(c); x.append(c)",
+		"groups":               "x.append(next(itertools.groupby([i])))",
+		"batches":              "x.append(itertools.batched([i], 2))",
+		"accumulates":          "x.append(itertools.accumulate([i]))",
+		"zips":                 "x.append(zip([i], [i]))",
+		"enumerates":           "x.append(enumerate([i]))",
+		"bytearrays":           "x.append(bytearray(b'abc' * 100))",
+		"bytesio":              "f = BytesIO(); f.write(b'abc' * 50); x.append(f)",
+		"cut lists":            "l = [0] * 1000; del l[1:]; x.append(l)",
+		"cut dicts":            "l = dict.fromkeys(range(100)); l.clear(); l[1] = 1; x.append(l)",
+		"cut deques":           "l = deque(range(100)); l.clear(); x.append(l)",
+		"tracebacks":           "x.append(failed(20))",
+		"exception chain":      "x.append(chained(x[-1] if i % 100 else None) if x else ValueError())",
+		"static methods":       "x.append(staticmethod(P))",
+		"ranges":               "x.append(range(i, i + 5))",
+		"views":                "x.append({i: i}.items())",
+		"paths":                "x.append(PurePath('a/b/%d' % i))",
+		"fractions":            "x.append(Fraction(i, 7))",
+		"floats":               "x.append(i / 7)",
+		"function attrs":       "f = lambda: 0; f.a = i; x.append(f)",
+		"defaults":             "x.append(lambda a=i, b=i, *, c=i: 0)",
+		"enums":                "x.append(new_enum())",
+		"dataclasses":          "x.append(new_dataclass())",
+		"frozen sets":          "x.append(frozenset([i]))",
+		"slices of steps":      "x.append(slice(i, i, i))",
+		"module names":         "setattr(math, 'x' * 1000 + str(i), i)",
+		"globals":              "globals()['x' * 1000 + str(i)] = i",
+		"annotated":            "x.append(annotated())",
 	} {
 		t.Run(name, func(t *testing.T) {
 			src := `
 from collections import deque, Counter, namedtuple
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from functools import partial
-from decimal import Decimal
-from io import StringIO
-import re, json, csv
+from datetime import timezone
+from enum import Enum
+from fractions import Fraction
+from functools import partial, lru_cache
+from decimal import Decimal, Context, localcontext
+from io import StringIO, BytesIO
+from pathlib import PurePath
+from typing import TypeVar, NewType
+from zoneinfo import ZoneInfo
+import re, json, csv, hashlib, itertools, math, random
+BIG = 1 << 200000
+with localcontext() as c:
+    c.prec = 2000
+    LONG = Decimal(1) / 3
+CHARS = '[' + ''.join(chr(c) for c in range(1000, 3000, 2)) + ']'
+def failed(n):
+    if n: return failed(n - 1)
+    try: fail(20)
+    except ValueError as e: return e
+def fail(n):
+    if n: fail(n - 1)
+    raise ValueError
+def chained(e):
+    x = ValueError(); x.__cause__ = e
+    return x
+def new_enum():
+    class E(Enum):
+        A = 1
+        B = 2
+        C = 3
+    return E
+def new_dataclass():
+    @dataclass
+    class D:
+        a: int
+        b: int = 1
+        c: str = ''
+    return D
+def annotated():
+    class D:
+        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: int
+        bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: dict[str, list[int]]
+        def f(self, a: int) -> int: return a
+    return D
 class P:
     def __init__(self, a): self.a = a; self.b = a
 @dataclass
@@ -292,7 +401,7 @@ class D:
 N = namedtuple('N', 'a b')
 def gen():
     yield 1
-x = []; d = {}; i = 0
+x = []; d = {}; i = 0; p = P(0)
 def fill(n):
     global i
     for _ in range(n):
@@ -303,7 +412,7 @@ measure()
 `
 			var m *meter
 			h := gpy.NewHost()
-			var real, est int64
+			var real, est, counted int64
 			var base runtime.MemStats
 			must(t, h.Func("def used() -> int", func() int64 { return m.used() }))
 			must(t, h.Func("def measure()", func() {
@@ -312,6 +421,7 @@ measure()
 				var s runtime.MemStats
 				runtime.ReadMemStats(&s)
 				real = int64(s.HeapAlloc) - int64(base.HeapAlloc)
+				counted = m.used()
 				est = m.live()
 			}))
 			p, err := gpy.Compile("t.py", src, gpy.CompileOptions{Host: h})
@@ -331,6 +441,10 @@ measure()
 			t.Logf("%-11s real %5.1f MB  estimate %5.1f MB  ratio %.2f", name, float64(real)/(1<<20), float64(est)/(1<<20), ratio)
 			if ratio > 1.2 && real > 4<<20 && !raceEnabled { // it makes small objects larger
 				t.Errorf("estimate too low: real/estimate = %.2f", ratio)
+			}
+			// Nothing is measured before enough was counted.
+			if ratio := float64(real) / float64(counted); ratio > 1.4 && !raceEnabled {
+				t.Errorf("counted too little: real/counted = %.2f", ratio)
 			}
 		})
 	}

@@ -3,6 +3,7 @@ package check
 import (
 	"fmt"
 	"math/big"
+	"slices"
 	"strings"
 
 	"github.com/mind-vm/gpy/internal/syntax"
@@ -20,6 +21,7 @@ func (c *checker) annotation(s *scope, x syntax.Expr) *typ {
 		case nil:
 			return tNone
 		case string: // forward reference
+			c.spend(len(v) / 8)
 			m, err := syntax.Parse(c.file, v)
 			if err == nil && len(m.Body) == 1 {
 				if e, ok := m.Body[0].(*syntax.ExprStmt); ok {
@@ -51,7 +53,7 @@ func (c *checker) annotation(s *scope, x syntax.Expr) *typ {
 		case "set":
 			return set(tAny)
 		case "tuple":
-			return &typ{k: kTuple, elts: []*typ{tAny}, vary: true}
+			return build(typ{k: kTuple, elts: []*typ{tAny}, vary: true})
 		}
 		c.load(s, x)
 		return tAny
@@ -96,18 +98,18 @@ func (c *checker) annotation(s *scope, x syntax.Expr) *typ {
 		}
 		switch name {
 		case "list", "List":
-			return &typ{k: kList, elts: ts[:1]}
+			return build(typ{k: kList, elts: ts[:1]})
 		case "set", "Set":
-			return &typ{k: kSet, elts: ts[:1]}
+			return build(typ{k: kSet, elts: ts[:1]})
 		case "dict", "Dict":
 			if len(ts) == 2 {
-				return &typ{k: kDict, elts: ts}
+				return build(typ{k: kDict, elts: ts})
 			}
 		case "tuple", "Tuple":
 			if len(args) == 2 {
 				if k, ok := args[1].(*syntax.Const); ok {
 					if _, e := k.Val.(syntax.Ellipsis); e {
-						return &typ{k: kTuple, elts: ts[:1], vary: true}
+						return build(typ{k: kTuple, elts: ts[:1], vary: true})
 					}
 				}
 			}
@@ -165,8 +167,11 @@ func (c *checker) snapshot(s *scope) env {
 	for p := s; p != nil; p = p.parent {
 		for _, b := range p.names {
 			e[b] = b.t
+			c.spend(1)
+			if b.t != nil {
+				c.spend(b.t.below / 4)
+			}
 		}
-		c.spend(len(p.names))
 		if p.kind == "func" {
 			break
 		}
@@ -258,7 +263,7 @@ func (c *checker) stmt(s *scope, st syntax.Stmt) bool {
 		}
 		if st.Val != nil {
 			v := c.expr(s, st.Val)
-			if n, ok := st.Target.(*syntax.Name); ok && !assignable(t, v) && !c.isField(st.Val) {
+			if n, ok := st.Target.(*syntax.Name); ok && !c.fits(t, v) && !c.isField(st.Val) {
 				c.warn(st.Val.Position(), "assignment-type", "cannot assign %s to '%s' of type %s", v, n.ID, t)
 			}
 			if n, ok := st.Target.(*syntax.Name); ok {
@@ -280,7 +285,7 @@ func (c *checker) stmt(s *scope, st syntax.Stmt) bool {
 		for f != nil && f.fn == nil {
 			f = f.parent
 		}
-		if f != nil && f.fn.ret != nil && !f.yields && !assignable(f.fn.ret, t) {
+		if f != nil && f.fn.ret != nil && !f.yields && !c.fits(f.fn.ret, t) {
 			c.warn(p, "return-type", "%s() should return %s, not %s", f.fn.name, f.fn.ret, t)
 		}
 		return true
@@ -616,7 +621,7 @@ func (c *checker) set(s *scope, n string, t *typ) {
 		}
 		return
 	}
-	if b.decl != nil && (t.k == kAny || b.decl.k != kUnion && assignable(b.decl, t)) {
+	if b.decl != nil && (t.k == kAny || b.decl.k != kUnion && c.fits(b.decl, t)) {
 		t = b.decl
 	}
 	b.t = t
@@ -628,7 +633,7 @@ func (c *checker) set(s *scope, n string, t *typ) {
 func (c *checker) assign(s *scope, x syntax.Expr, t *typ) {
 	switch x := x.(type) {
 	case *syntax.Name:
-		if b := s.names[x.ID]; b != nil && b.decl != nil && !assignable(b.decl, t) {
+		if b := s.names[x.ID]; b != nil && b.decl != nil && !c.fits(b.decl, t) {
 			c.warn(x.Pos, "assignment-type", "cannot assign %s to '%s' of type %s", t, x.ID, b.decl)
 		}
 		c.set(s, x.ID, t)
@@ -833,7 +838,7 @@ func (c *checker) function(s *scope, f *syntax.FunctionDef, cls *class) *typ {
 	for i, p := range append(append([]syntax.Arg{}, f.Args.Params...), f.Args.KwOnly...) {
 		if p.Default != nil && p.Ann != nil {
 			t := c.quietly(func() *typ { return c.expr(s, p.Default) })
-			if !assignable(fn.params[i].t, t) {
+			if !c.fits(fn.params[i].t, t) {
 				c.warn(p.Default.Position(), "assignment-type", "default of '%s' is %s, expected %s", p.Name, t, fn.params[i].t)
 			}
 		}
@@ -851,7 +856,7 @@ func (c *checker) function(s *scope, f *syntax.FunctionDef, cls *class) *typ {
 		}
 	}
 	if a := f.Args.Vararg; a != nil {
-		in.names[a.Name] = &binding{pos: a.Pos, kind: "arg", t: &typ{k: kTuple, elts: []*typ{c.annotation(s, a.Ann)}, vary: true}, assign: 1}
+		in.names[a.Name] = &binding{pos: a.Pos, kind: "arg", t: build(typ{k: kTuple, elts: []*typ{c.annotation(s, a.Ann)}, vary: true}), assign: 1}
 	}
 	if a := f.Args.Kwarg; a != nil {
 		in.names[a.Name] = &binding{pos: a.Pos, kind: "arg", t: dict(tStr, c.annotation(s, a.Ann)), assign: 1}
@@ -870,10 +875,10 @@ func (c *checker) function(s *scope, f *syntax.FunctionDef, cls *class) *typ {
 		c.quiet = quiet
 		defer func() { c.quiet = q }()
 		c.collect(in, f.Body)
-		saved := outer.forgetVars()
+		saved := c.forgetVars(outer)
 		end := c.block(in, f.Body)
 		saved.restore()
-		if !end && fn.ret != nil && !in.yields && !assignable(fn.ret, tNone) && !isStub(f.Body) && !abstract(f) {
+		if !end && fn.ret != nil && !in.yields && !c.fits(fn.ret, tNone) && !isStub(f.Body) && !abstract(f) {
 			c.warn(f.Pos, "return-type", "%s() should return %s, but can reach the end without return", f.Name, fn.ret)
 		}
 		c.finish(in)
@@ -908,9 +913,10 @@ func (c *checker) function(s *scope, f *syntax.FunctionDef, cls *class) *typ {
 
 // forgetVars drops the inferred types of variables that are assigned more
 // than once: a function body may see any of the values.
-func (s *scope) forgetVars() env {
+func (c *checker) forgetVars(s *scope) env {
 	e := env{}
 	for p := s; p != nil; p = p.parent {
+		c.spend(len(p.names))
 		for _, b := range p.names {
 			if b.assign > 1 && b.t != nil {
 				e[b] = b.t
@@ -999,12 +1005,18 @@ func (c *checker) class(s *scope, d *syntax.ClassDef) {
 			t.cls.extended = true
 			k.data = k.data || t.cls.data
 			k.enum = k.enum || t.cls.enum
-			k.fields = append(k.fields, t.cls.fields...)
+			for _, f := range t.cls.fields { // those of a common base once
+				if !slices.ContainsFunc(k.fields, func(o param) bool { return o.name == f.name }) {
+					k.fields = append(k.fields, f)
+				}
+			}
+			c.spend(len(k.fields) * len(t.cls.fields) / 4)
 		case t.k == kClass && t.cls.name == "object":
 		default:
 			k.opaque = true
 		}
 	}
+	k.inherit()
 	for _, kw := range d.Kw {
 		c.expr(s, kw.Val)
 	}
@@ -1325,7 +1337,12 @@ func iterMsg(t, x *typ) string {
 }
 
 func (c *checker) expr(s *scope, x syntax.Expr) *typ {
-	c.spend(1)
+	t := c.typeOf(s, x)
+	c.spend(1 + t.below/4)
+	return t
+}
+
+func (c *checker) typeOf(s *scope, x syntax.Expr) *typ {
 	switch x := x.(type) {
 	case nil:
 		return tNone
@@ -1428,7 +1445,7 @@ func (c *checker) expr(s *scope, x syntax.Expr) *typ {
 			}
 		}
 		if star {
-			return &typ{k: kTuple, elts: []*typ{join(ts...)}, vary: true}
+			return build(typ{k: kTuple, elts: []*typ{join(ts...)}, vary: true})
 		}
 		return tuple(ts...)
 	case *syntax.Dict:
@@ -1470,7 +1487,7 @@ func (c *checker) expr(s *scope, x syntax.Expr) *typ {
 				in.names[p.Name] = &binding{pos: p.Pos, kind: "arg", assign: 1, used: true}
 			}
 		}
-		saved := s.forgetVars()
+		saved := c.forgetVars(s)
 		c.expr(in, x.Body)
 		saved.restore()
 		for _, f := range in.later {
@@ -1567,7 +1584,7 @@ func (c *checker) comp(s *scope, x *syntax.Comp) *typ {
 	case syntax.CompDict:
 		return dict(t, v)
 	}
-	return &typ{k: kBasic, name: "iter", elts: []*typ{t}}
+	return build(typ{k: kBasic, name: "iter", elts: []*typ{t}})
 }
 
 func (c *checker) compare(s *scope, x *syntax.Compare) *typ {
@@ -1743,7 +1760,7 @@ func binType(op syntax.Op, a, b *typ, inplace bool) (*typ, bool) {
 		seq := func(t *typ) bool { return t.k == kList || t.k == kTuple || t.name == "str" || t.name == "bytes" }
 		wrap := func(t *typ) *typ {
 			if t.k == kTuple {
-				return &typ{k: kTuple, elts: []*typ{tAny}, vary: true}
+				return build(typ{k: kTuple, elts: []*typ{tAny}, vary: true})
 			}
 			return t
 		}
@@ -1833,16 +1850,12 @@ func (c *checker) attrOf(x *syntax.Attribute, whole, p *typ) *typ {
 			return tAny
 		}
 		names := map[string]bool{}
-		var add func(k *class)
-		add = func(k *class) {
+		for _, k := range append([]*class{p.cls}, p.cls.all...) {
+			c.spend(len(k.attrs))
 			for n := range k.attrs {
 				names[n] = true
 			}
-			for _, b := range k.bases {
-				add(b)
-			}
 		}
-		add(p.cls)
 		c.clash(x.Pos, []*typ{whole}, "attribute", "'%s' object has no attribute '%s'%s", p.cls.name, x.Name, c.suggest(x.Name, names))
 		return nil
 	case kClass:
@@ -1867,7 +1880,7 @@ func (c *checker) attrOf(x *syntax.Attribute, whole, p *typ) *typ {
 		return nil
 	}
 	if f := methodRet[n+"."+x.Name]; f != nil {
-		return &typ{k: kBasic, name: "method", elts: []*typ{f(p)}}
+		return build(typ{k: kBasic, name: "method", elts: []*typ{f(p)}})
 	}
 	return tAny
 }
@@ -1964,7 +1977,7 @@ func (c *checker) call(s *scope, x *syntax.Call) *typ {
 				case b.t.k == kList && (a.Name == "append" || a.Name == "insert") && len(args) > 0:
 					b.t = list(widen(b.t.elts[0], args[len(args)-1]))
 				case b.t.k == kList && a.Name == "extend", b.t.k == kSet && (a.Name == "update" || a.Name == "add"):
-					b.t = &typ{k: b.t.k, elts: []*typ{tAny}}
+					b.t = build(typ{k: b.t.k, elts: []*typ{tAny}})
 				case b.t.k == kDict && (a.Name == "update" || a.Name == "setdefault"):
 					b.t = dict(tAny, tAny)
 				}
@@ -2046,7 +2059,7 @@ func (c *checker) arguments(x *syntax.Call, f *function, args, kw []*typ, star b
 	given := make([]bool, len(params))
 	check := func(p syntax.Pos, i int, t *typ) {
 		given[i] = true
-		if !assignable(params[i].t, t) {
+		if !c.fits(params[i].t, t) {
 			// Python does not enforce the annotations of the script itself.
 			c.report(p, f.host && !t.guessed(), "argument-type", "argument '%s' of %s() must be %s, not %s", params[i].name, f.name, params[i].t, t)
 		}
@@ -2132,7 +2145,7 @@ func (c *checker) convert(x *syntax.Call, name string, args []*typ) *typ {
 		case "set":
 			return set(e)
 		}
-		return &typ{k: kTuple, elts: []*typ{e}, vary: true}
+		return build(typ{k: kTuple, elts: []*typ{e}, vary: true})
 	case "dict":
 		return dict(tAny, tAny)
 	}
@@ -2181,13 +2194,13 @@ func (c *checker) builtin(x *syntax.Call, name string, args []*typ) *typ {
 				}
 			}
 		}
-		return &typ{k: kBasic, name: "range", elts: []*typ{tInt}}
+		return build(typ{k: kBasic, name: "range", elts: []*typ{tInt}})
 	case "sorted":
 		return list(iter())
 	case "reversed":
-		return &typ{k: kBasic, name: "iter", elts: []*typ{iter()}}
+		return build(typ{k: kBasic, name: "iter", elts: []*typ{iter()}})
 	case "enumerate":
-		return &typ{k: kBasic, name: "iter", elts: []*typ{tuple(tInt, iter())}}
+		return build(typ{k: kBasic, name: "iter", elts: []*typ{tuple(tInt, iter())}})
 	case "zip":
 		ts := make([]*typ, len(args))
 		for i, a := range args {
@@ -2196,7 +2209,7 @@ func (c *checker) builtin(x *syntax.Call, name string, args []*typ) *typ {
 			}
 			ts[i] = c.elem(x.Args[i].Position(), a)
 		}
-		return &typ{k: kBasic, name: "iter", elts: []*typ{tuple(ts...)}}
+		return build(typ{k: kBasic, name: "iter", elts: []*typ{tuple(ts...)}})
 	case "sum":
 		t := iter()
 		if t.k == kBasic && t.name == "str" {
