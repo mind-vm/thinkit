@@ -24,6 +24,9 @@ import (
 
 func TestMain(m *testing.M) {
 	if len(os.Args) == 3 && os.Args[1] == "evil-worker" {
+		if os.Getenv("GPY_SHARED") == "1" {
+			evilShared()
+		}
 		evilWorker(os.Args[2])
 		return
 	}
@@ -43,6 +46,10 @@ var bg = context.Background()
 
 func newPool(t testing.TB, cfg gpy.PoolConfig) *gpy.Pool {
 	t.Helper()
+	// All tests of pools in this process also pass with shared processes.
+	if n, _ := strconv.Atoi(os.Getenv("GPY_TEST_PROCESSES")); n > 0 && cfg.Isolation == gpy.InProcess && cfg.Processes == 0 {
+		cfg.Processes = n
+	}
 	p, err := gpy.NewPool(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -244,6 +251,7 @@ func TestPoolHostile(t *testing.T) {
 func TestPoolCancel(t *testing.T) {
 	both(t, func(t *testing.T, iso gpy.Isolation) {
 		p := newPool(t, gpy.PoolConfig{Isolation: iso})
+		workers := len(p.PIDs())
 		unlimited := gpy.Limits{Steps: gpy.Unlimited, ExecTime: gpy.Unlimited}
 		for range 5 {
 			ctx, cancel := context.WithTimeout(bg, 50*time.Millisecond)
@@ -268,7 +276,7 @@ func TestPoolCancel(t *testing.T) {
 				t.Errorf("next run: %+v %v", res, err)
 			}
 		}
-		if s := p.Stats(); s.WorkersStarted > 1 {
+		if s := p.Stats(); int(s.WorkersStarted) > max(1, workers) {
 			t.Errorf("a canceled run should not cost a worker: %+v", s)
 		}
 	})
@@ -759,6 +767,14 @@ func BenchmarkPool(b *testing.B) {
 			}
 		})
 	}
+	b.Run("shared process", func(b *testing.B) {
+		p := newPool(b, gpy.PoolConfig{Isolation: gpy.InProcess, Processes: 1, MaxRuns: 1 << 30})
+		for b.Loop() {
+			if _, err := p.Run(bg, gpy.Job{Source: "x = 1\nx + 1"}); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
 	b.Run("fresh process", func(b *testing.B) {
 		p := newPool(b, gpy.PoolConfig{MaxRuns: 1})
 		for b.Loop() {

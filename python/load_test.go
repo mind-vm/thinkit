@@ -87,7 +87,12 @@ func TestLoad(t *testing.T) {
 	if n, err := strconv.Atoi(os.Getenv("GPY_LOAD_CONCURRENT")); err == nil {
 		concurrent = n
 	}
-	p, err := gpy.NewPool(gpy.PoolConfig{MaxConcurrent: concurrent, MemoryBudget: budget, TenantConcurrent: max(1, cpus/2), TenantQueue: 20, Queue: 200,
+	isolation := gpy.WorkerProcess
+	processes, _ := strconv.Atoi(os.Getenv("GPY_LOAD_PROCESSES")) // shared ones
+	if processes > 0 {
+		isolation = gpy.InProcess
+	}
+	p, err := gpy.NewPool(gpy.PoolConfig{Isolation: isolation, Processes: processes, MaxConcurrent: concurrent, MemoryBudget: budget, TenantConcurrent: max(1, cpus/2), TenantQueue: 20, Queue: 200,
 		RequireSeccomp: runtime.GOOS == "linux", OnRun: func(i gpy.RunInfo) { waits.Store(i.Tenant, i.Wait) }})
 	if err != nil {
 		t.Fatal(err)

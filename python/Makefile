@@ -1,6 +1,6 @@
 # The checks themselves are in ci/run.sh; "make" lists the targets.
 .DEFAULT_GOAL := help
-.PHONY: help ci quick lint test adapter race fuzz linux amd64 fmt build install bench load
+.PHONY: help ci quick lint test shared adapter race fuzz linux amd64 fmt build install bench load
 
 help: ## Show this list
 	@awk -F ':.*## ' '/^[a-z0-9]+:.*## / { printf "  make %-9s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -13,12 +13,13 @@ quick: ## Run lint, test and adapter, about 20 seconds
 
 lint: ## Check formatting and run go vet, also for Linux and Windows
 test: ## Run the tests
+shared: ## Run the tests of pools with shared processes
 adapter: ## Run the tests of the adapters for thinkit
 race: ## Run the tests with the race detector
 fuzz: ## Fuzz every target for 10 seconds
 linux: ## Run the tests in a Linux container, needs Docker
 amd64: ## Run the tests on an amd64 kernel in virtual machines, needs Docker
-lint test adapter race fuzz linux amd64:
+lint test shared adapter race fuzz linux amd64:
 	@ci/run.sh $@
 
 fmt: ## Format the code

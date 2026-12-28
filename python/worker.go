@@ -37,12 +37,15 @@ const (
 	msgHello  = 'H' // protocol version, whether system calls are filtered
 	msgOutput = 'O' // text
 	msgCall   = 'Q' // call number, name, args, kwargs, sites
+	msgStuck  = 'X' // only in shared processes: an operation does not end after ExecTime
 	msgDone   = 'D' // value, error, usage, output, truncated, names, warnings, variables
 )
 
 const (
 	workerEnv     = "GPY_WORKER"
+	sharedEnv     = "GPY_SHARED" // the process runs several scripts at the same time
 	workerVersion = 4
+	sharedVersion = 101
 	exitMemory    = 86 // the worker's own memory watchdog
 	exitDeadline  = 87 // the run took much longer than allowed
 	exitOverdue   = 88 // a single operation did not end after ExecTime
@@ -63,11 +66,19 @@ func WorkerMain() {
 	in, out := os.Stdin, os.Stdout
 	os.Stdout = os.Stderr        // stray prints must not disturb the protocol
 	debug.SetMaxStack(256 << 20) // fail fast on endless recursion in the interpreter
-	(&worker{out: out, filtered: hardenWorker(), jobs: make(chan workerJob, 1), programs: map[string]*Program{}, sigs: map[string]*hostFunc{}}).serve(in)
+	if os.Getenv(sharedEnv) == "1" {
+		(&hub{out: out, runs: map[uint64]*worker{}}).serve(in, hardenWorker())
+		os.Exit(0)
+	}
+	(&worker{out: out, filtered: hardenWorker(), jobs: make(chan workerJob, 1), programs: map[string]*Program{}, sigs: map[string]*hostFunc{}, sources: &sources{}}).serve(in)
 	os.Exit(0)
 }
 
+// worker runs the scripts of a process, one after the other. In a shared
+// process there is one for every script, see hub.
 type worker struct {
+	hub      *hub // nil if the process runs one script at a time
+	id       uint64
 	mu       sync.Mutex // guards out
 	out      io.Writer
 	filtered bool
@@ -75,7 +86,7 @@ type worker struct {
 	maxHeap  atomic.Int64
 	modules  fs.FS
 	programs map[string]*Program
-	sources  sources
+	sources  *sources
 	order    []string
 	sigs     map[string]*hostFunc // parsed signatures
 	session  *Session
@@ -95,6 +106,9 @@ type workerJob struct {
 }
 
 func (w *worker) send(kind byte, fields ...any) error {
+	if w.hub != nil {
+		return w.hub.send(w.id, kind, fields...)
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return wire.WriteFrame(w.out, kind, fields...)
@@ -134,15 +148,7 @@ func (w *worker) read(in io.Reader) {
 		}
 		switch kind {
 		case msgInit:
-			f, err := wire.Fields(body, 1, true)
-			if err == nil {
-				if b, _ := f[0].([]byte); len(b) > 0 {
-					w.modules, err = zip.NewReader(bytes.NewReader(b), int64(len(b)))
-				}
-			}
-			if err != nil {
-				os.Exit(1)
-			}
+			w.init(body)
 		case msgRun:
 			// The context exists before the job is visible, so that a
 			// cancel right behind it is not lost.
@@ -155,25 +161,46 @@ func (w *worker) read(in io.Reader) {
 			default:
 				os.Exit(1)
 			}
-		case msgAnswer:
-			f, err := wire.Fields(body, 5, true)
-			if err != nil {
-				os.Exit(1)
-			}
-			w.stateMu.Lock()
-			// Answers to calls that were canceled meanwhile are dropped.
-			if id, _ := f[0].(int64); w.answer != nil && id == w.calls {
-				w.answer <- f
-				w.answer = nil
-			}
-			w.stateMu.Unlock()
-		case msgCancel:
-			w.stateMu.Lock()
-			if w.cancel != nil {
-				w.cancel()
-			}
-			w.stateMu.Unlock()
+		case msgAnswer, msgCancel:
+			w.handle(kind, body)
 		}
+	}
+}
+
+// init takes the modules.
+func (w *worker) init(body []byte) {
+	f, err := wire.Fields(body, 1, true)
+	if err == nil {
+		if b, _ := f[0].([]byte); len(b) > 0 {
+			w.modules, err = zip.NewReader(bytes.NewReader(b), int64(len(b)))
+		}
+	}
+	if err != nil {
+		os.Exit(1)
+	}
+}
+
+// handle takes a message for the running script.
+func (w *worker) handle(kind byte, body []byte) {
+	switch kind {
+	case msgAnswer:
+		f, err := wire.Fields(body, 5, true)
+		if err != nil {
+			os.Exit(1)
+		}
+		w.stateMu.Lock()
+		// Answers to calls that were canceled meanwhile are dropped.
+		if id, _ := f[0].(int64); w.answer != nil && id == w.calls {
+			w.answer <- f
+			w.answer = nil
+		}
+		w.stateMu.Unlock()
+	case msgCancel:
+		w.stateMu.Lock()
+		if w.cancel != nil {
+			w.cancel()
+		}
+		w.stateMu.Unlock()
 	}
 }
 
@@ -198,6 +225,9 @@ func (w *worker) watchMemory() {
 		}
 	}
 }
+
+// maxHeap is where watchMemory ends a worker whose scripts are limited to mem.
+func maxHeap(mem int64) int64 { return 3*mem + 128<<20 }
 
 // maxResident is the memory a worker may occupy if a script is limited to
 // mem bytes: garbage, the collector's data and the interpreter come on top.
@@ -253,10 +283,16 @@ func (w *worker) job(j workerJob) error {
 		return err
 	}
 	mem := pick(m.limits.Memory, DefaultLimits.Memory)
-	debug.SetMemoryLimit(2*mem + 64<<20)
-	w.maxHeap.Store(3*mem + 128<<20)
-	limitData(maxResident(mem) + 128<<20)
-	if t := pick(m.limits.Timeout, DefaultLimits.Timeout); t > 0 {
+	if w.hub != nil {
+		w.hub.reserve(mem)
+		defer w.hub.reserve(-mem)
+	} else {
+		debug.SetMemoryLimit(2*mem + 64<<20)
+		w.maxHeap.Store(maxHeap(mem))
+		limitData(maxResident(mem) + 128<<20)
+	}
+	// In a shared process the application drops the run instead.
+	if t := pick(m.limits.Timeout, DefaultLimits.Timeout); t > 0 && w.hub == nil {
 		// Last resort in case neither the VM nor the pool can end the run.
 		defer time.AfterFunc(t+10*time.Second, func() { os.Exit(exitDeadline) }).Stop()
 	}
@@ -267,7 +303,9 @@ func (w *worker) job(j workerJob) error {
 	}
 	cpu := cpuTime()
 	res, names, err := w.execute(j.ctx, m, stdout)
-	res.Usage.CPUTime = cpuTime() - cpu
+	if w.hub == nil { // otherwise others have used it, too
+		res.Usage.CPUTime = cpuTime() - cpu
+	}
 	w.stateMu.Lock()
 	w.cancel()
 	w.cancel = nil
@@ -315,6 +353,38 @@ const overdueGrace = 2 * time.Second
 
 func exitOver() { os.Exit(exitOverdue) }
 
+// overdue ends an operation that does not stop: the process with it, or in a
+// shared one only the application's wait for it. The others go on, and the
+// process is not used for new scripts.
+func (w *worker) overdue() {
+	if w.hub == nil {
+		exitOver()
+	}
+	w.send(msgStuck)
+}
+
+// signature returns a host function that calls the application.
+func (w *worker) signature(sig string) (*hostFunc, error) {
+	if w.hub == nil {
+		f, err := parseSignature(sig)
+		if err == nil {
+			f.call = w.call
+		}
+		return f, err
+	}
+	known, ok := w.hub.sigs.Load(sig)
+	if !ok {
+		f, err := parseSignature(sig)
+		if err != nil {
+			return nil, err
+		}
+		known, _ = w.hub.sigs.LoadOrStore(sig, f)
+	}
+	f := *known.(*hostFunc) // the call belongs to this run
+	f.call = w.call
+	return &f, nil
+}
+
 func (w *worker) execute(ctx context.Context, m *runMsg, stdout func(string)) (res *Result, names []string, err error) {
 	defer func() {
 		if p := recover(); p != nil { // compiler or checker
@@ -328,10 +398,9 @@ func (w *worker) execute(ctx context.Context, m *runMsg, stdout func(string)) (r
 		sig, _ := m.host[i+1].(string)
 		f := w.sigs[sig]
 		if f == nil {
-			if f, err = parseSignature(sig); err != nil {
+			if f, err = w.signature(sig); err != nil {
 				return res, nil, err
 			}
-			f.call = w.call
 			if len(w.sigs) > 1000 {
 				clear(w.sigs)
 			}
@@ -397,7 +466,7 @@ func (w *worker) execute(ctx context.Context, m *runMsg, stdout func(string)) (r
 			return res, nil, err
 		}
 	}
-	res, err = p.Run(ctx, RunOptions{Limits: m.limits, Inputs: inputs, Host: host, Stdout: stdout, Now: now, Seed: seed, Sleep: m.sleep, Keep: m.keep, Vars: m.vars, overdue: exitOver, grace: overdueGrace})
+	res, err = p.Run(ctx, RunOptions{Limits: m.limits, Inputs: inputs, Host: host, Stdout: stdout, Now: now, Seed: seed, Sleep: m.sleep, Keep: m.keep, Vars: m.vars, overdue: w.overdue, grace: overdueGrace})
 	res.Warnings = warnings
 	return res, nil, err
 }

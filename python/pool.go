@@ -24,7 +24,8 @@ const (
 	// error of the interpreter can harm the application. Needs WorkerMain.
 	WorkerProcess Isolation = iota
 	// InProcess runs scripts in the application, with the same limits. It is
-	// faster, but a fatal error of the interpreter ends the application.
+	// faster, but a fatal error of the interpreter ends the application,
+	// unless PoolConfig.Processes is set.
 	// Meant for programs with a single user, such as desktop applications.
 	InProcess
 )
@@ -32,6 +33,16 @@ const (
 // PoolConfig configures a pool. Zero fields take the default in brackets.
 type PoolConfig struct {
 	Isolation Isolation // [WorkerProcess]
+
+	// Processes moves the scripts of an InProcess pool out of the application,
+	// into this many processes that each run many scripts at the same time.
+	// Needs WorkerMain. A fatal error of the interpreter then ends the scripts
+	// that are running in one of them, with a *WorkerError, and not the
+	// application. The process is replaced. The scripts are not repeated, as
+	// they may have called host functions; if one comes again, it runs in a
+	// process of its own for an hour. So does every session. [0: scripts run
+	// in the application]
+	Processes int
 
 	MaxConcurrent int   // scripts running at the same time [number of CPUs]
 	MemoryBudget  int64 // sum of the memory limits of all runs and sessions [MaxConcurrent * DefaultLimits.Memory]
@@ -59,7 +70,7 @@ type PoolConfig struct {
 	Command []string
 	// RequireSeccomp makes NewPool and Run fail if the workers cannot filter
 	// their system calls. Set it in production; it needs Linux on amd64 or
-	// arm64. Without it, Stats.Filtered tells whether the filter is active.
+	// arm64, and scripts that do not run in the application. Without it, Stats.Filtered tells whether the filter is active.
 	RequireSeccomp bool
 	// OnRun is called after every run and rejection, for metrics. It must
 	// be fast and safe for concurrent use.
@@ -151,7 +162,13 @@ type Pool struct {
 	fails    int // consecutive failed starts
 	retryAt  time.Time
 	failure  error
+	shared   []*proc                // take new scripts, see place
+	starting chan struct{}          // held while one of them starts
+	suspects map[[32]byte]time.Time // scripts that were there when one ended, see suspect
 }
+
+// local reports whether scripts run in the application.
+func (p *Pool) local() bool { return p.cfg.Isolation == InProcess && p.cfg.Processes == 0 }
 
 type tenant struct {
 	name     string
@@ -187,6 +204,13 @@ func NewPool(cfg PoolConfig) (*Pool, error) {
 	def(&cfg.MinWorkers, 1)
 	def(&cfg.MaxRuns, 1000)
 	cfg.MinWorkers = min(cfg.MinWorkers, cfg.MaxConcurrent)
+	switch {
+	case cfg.Processes < 0 || cfg.Processes > 0 && cfg.Isolation != InProcess:
+		return nil, errors.New("gpy: PoolConfig.Processes is for InProcess pools and must not be negative")
+	case cfg.Processes > 0:
+		cfg.Processes = min(cfg.Processes, cfg.MaxConcurrent)
+		cfg.MinWorkers = 0 // those with a single script, started when needed
+	}
 	if cfg.MemoryBudget <= 0 {
 		cfg.MemoryBudget = int64(cfg.MaxConcurrent) * DefaultLimits.Memory
 	}
@@ -195,7 +219,8 @@ func NewPool(cfg PoolConfig) (*Pool, error) {
 			*d = v
 		}
 	}
-	p := &Pool{cfg: cfg, stop: make(chan struct{}), drained: make(chan struct{}), tenants: map[string]*tenant{}, all: map[*proc]bool{}, sessions: map[*PoolSession]bool{}}
+	p := &Pool{cfg: cfg, stop: make(chan struct{}), drained: make(chan struct{}), tenants: map[string]*tenant{}, all: map[*proc]bool{}, sessions: map[*PoolSession]bool{},
+		starting: make(chan struct{}, 1), suspects: map[[32]byte]time.Time{}}
 	var err error
 	if p.zipped, err = zipModules(cfg.Modules); err != nil {
 		return nil, err
@@ -206,7 +231,7 @@ func NewPool(cfg PoolConfig) (*Pool, error) {
 		}
 	}
 	p.base, p.abort = context.WithCancel(context.Background())
-	if cfg.Isolation == WorkerProcess {
+	if !p.local() {
 		switch {
 		case len(cfg.Command) > 0:
 			p.command = append([]string{}, cfg.Command...)
@@ -222,7 +247,7 @@ func NewPool(cfg PoolConfig) (*Pool, error) {
 			p.command = []string{path}
 		}
 		if err == nil {
-			err = p.fill()
+			err = errors.Join(p.fill(), p.fillShared())
 		}
 		if err != nil {
 			p.Close(context.Background())
@@ -442,7 +467,7 @@ func (p *Pool) Run(ctx context.Context, job Job) (*Result, error) {
 	if job.Program == nil && opt.Host == nil {
 		opt.Host = NewHost()
 	}
-	if p.cfg.Isolation == WorkerProcess && opt.Observe != nil {
+	if !p.local() && opt.Observe != nil {
 		return res, errors.New("gpy: Observe is not supported in worker processes")
 	}
 	t, err := p.acquire(ctx, job.Tenant, ticket{slot: true, mem: pick(opt.Limits.Memory, DefaultLimits.Memory)})
@@ -456,7 +481,7 @@ func (p *Pool) Run(ctx context.Context, job Job) (*Result, error) {
 	ctx, cancel := p.withAbort(ctx)
 	defer cancel()
 	begin, started := time.Now(), false
-	if p.cfg.Isolation == InProcess {
+	if p.local() {
 		var prog *Program
 		var warnings []Diagnostic
 		// Limits.Timeout covers the check, too.
@@ -473,8 +498,23 @@ func (p *Pool) Run(ctx context.Context, job Job) (*Result, error) {
 		if job.Program != nil {
 			m.program, m.hash = job.Program.encoded()
 		}
+		script := fingerprint(m)
 		for try := 0; ; try++ {
 			var w *proc
+			if p.cfg.Processes > 0 && !p.suspected(script) {
+				var l *line
+				if l, err = p.place(ctx, pick(opt.Limits.Memory, DefaultLimits.Memory)); err != nil {
+					break
+				}
+				begin, started = time.Now(), true
+				if err = p.useShared(l, script, func() (bool, error) {
+					_, healthy, err := l.run(ctx, m, opt, res)
+					return healthy, err
+				}); err != errNotSent || try == 2 {
+					break
+				}
+				continue
+			}
 			if w, err = p.worker(ctx); err != nil {
 				break
 			}
@@ -487,6 +527,9 @@ func (p *Pool) Run(ctx context.Context, job Job) (*Result, error) {
 				break
 			}
 		}
+	}
+	if err == errNotSent {
+		err = &WorkerError{Reason: "no process accepted the script"}
 	}
 	info.Wait, info.Usage, info.Err = begin.Sub(start), res.Usage, err
 	p.finish(t, info, opt.Limits, started)
@@ -557,15 +600,20 @@ func (p *Pool) worker(ctx context.Context) (*proc, error) {
 		w := p.idle[len(p.idle)-1]
 		p.idle = p.idle[:len(p.idle)-1]
 		if w.alive() {
+			w.runs++
 			p.mu.Unlock()
 			return w, nil
 		}
 	}
 	p.mu.Unlock()
-	return p.start(ctx)
+	w, err := p.start(ctx, 0)
+	if err == nil {
+		w.runs++
+	}
+	return w, err
 }
 
-func (p *Pool) start(ctx context.Context) (*proc, error) {
+func (p *Pool) start(ctx context.Context, parallel int) (*proc, error) {
 	p.mu.Lock()
 	if p.base.Err() != nil {
 		p.mu.Unlock()
@@ -582,9 +630,10 @@ func (p *Pool) start(ctx context.Context) (*proc, error) {
 
 	ctx, cancel := p.withAbort(ctx)
 	defer cancel()
-	w, err := startProc(ctx, p.command, p.zipped, func(w *proc) {
+	w, err := startProc(ctx, p.command, p.zipped, parallel, func(w *proc) {
 		p.mu.Lock()
 		delete(p.all, w)
+		p.unshare(w)
 		for i := range p.idle {
 			if p.idle[i] == w {
 				p.idle = append(p.idle[:i:i], p.idle[i+1:]...)
@@ -648,7 +697,7 @@ func (p *Pool) fill() error {
 	errs := make(chan error, max(n, 0))
 	for range n {
 		go func() {
-			w, err := p.start(p.base)
+			w, err := p.start(p.base, 0)
 			if err == nil {
 				p.use(w, func() (bool, error) { return true, nil })
 			}
@@ -700,7 +749,8 @@ func (p *Pool) clean() {
 		for _, s := range old {
 			s.expire(p.cfg.SessionIdle)
 		}
-		if p.cfg.Isolation == WorkerProcess {
+		if !p.local() {
+			p.fillShared()
 			p.fill() // errors are reported by the next run
 		}
 	}
@@ -802,7 +852,7 @@ func (p *Pool) Session(ctx context.Context, tenant string, opt SessionOptions) (
 		return nil, err
 	}
 	s := &PoolSession{pool: p, opt: opt, ticket: t, used: time.Now()}
-	if p.cfg.Isolation == InProcess {
+	if p.local() {
 		s.local = NewSession(opt)
 	} else if s.w, err = p.worker(ctx); err != nil {
 		p.release(t)

@@ -139,6 +139,33 @@ pool, err := gpy.NewPool(gpy.PoolConfig{
 })
 ```
 
+### Gemeinsame Interpreter-Prozesse
+
+`Processes` holt die Skripte eines `InProcess`-Pools aus der App heraus. In jedem dieser Prozesse laufen viele Skripte gleichzeitig:
+
+```go
+gpy.WorkerMain() // auch hier der erste Aufruf in main
+
+pool, err := gpy.NewPool(gpy.PoolConfig{
+    Isolation: gpy.InProcess,
+    Processes: 2, // 0: in der App, wie ohne die Angabe
+})
+```
+
+| | `Processes: 0` (Vorgabe) | `Processes: 2` | `WorkerProcess` |
+|---|---|---|---|
+| Fataler Fehler im Interpreter | beendet die App | beendet die Skripte in einem der beiden Prozesse | trifft ein Skript |
+| Speicher für 50 leere Skripte | rund 20 MB in der App | rund 10 MB und 6 MB je Prozess | rund 390 MB |
+| Kosten pro Lauf | rund 0,006 ms | rund 0,05 ms | rund 0,04 ms |
+| Sperren durch den Kernel (Linux) | nein | ja | ja |
+
+- **Nach einem Absturz** startet der Pool den Prozess neu. Die betroffenen Läufe enden mit `*WorkerError`. Der Pool wiederholt sie nicht, denn sie können schon Host-Funktionen aufgerufen haben. Welche, steht in `Result.HostCalls`.
+- **Verdächtige Skripte:** Jedes Skript, das bei einem Absturz lief, bekommt eine Stunde lang einen eigenen Prozess. Erkannt wird es am Quelltext. Ein Skript, das sich bei jedem Mal ändert, fällt nicht auf.
+- **Hängt eine Operation,** endet nur dieses Skript mit seinem Limit. Der Prozess bekommt keine neuen mehr und endet, wenn die übrigen fertig sind.
+- **Speicher:** Überschreiten alle Skripte eines Prozesses zusammen ihre Grenzen bei Weitem, endet der ganze Prozess.
+- **Sitzungen** haben immer einen eigenen Prozess.
+- `Usage.CPUTime` bleibt leer, `Observe` geht nicht.
+
 ### Dateien
 
 Von sich aus hat ein Skript keine Dateien, nur Pfade berechnen geht immer. Die Anwendung kann ein Dateisystem anmelden. Skripte benutzen es mit `open()`, `os`, `os.path` und `pathlib` wie gewohnt:

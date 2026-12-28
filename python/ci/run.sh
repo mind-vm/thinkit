@@ -31,6 +31,9 @@ step_lint() {
 		GOOS=linux GOARCH=amd64 go vet . && GOOS=windows GOARCH=amd64 go vet .
 }
 step_test() { go test ./...; }
+# The pools of these tests that run scripts in this process, in shared ones.
+shared='Pool|Files|Attacks|CanBeCanceled'
+step_shared() { GPY_TEST_PROCESSES=2 go test -count=1 -run "$shared" .; }
 step_adapter() { in_adapters go test ./...; }
 step_race() { go test -race ./... && in_adapters go test -race .; }
 step_fuzz() {
@@ -44,7 +47,8 @@ step_fuzz() {
 step_linux() {
 	local arch
 	arch=$(docker version --format '{{.Server.Arch}}') && binary "$arch" &&
-		docker run --rm --init -v "$tmp/$arch:/tests:ro" -w /tests alpine:3.22 ./gpy.test
+		docker run --rm --init -v "$tmp/$arch:/tests:ro" -w /tests alpine:3.22 ./gpy.test &&
+		docker run --rm --init -e GPY_TEST_PROCESSES=2 -v "$tmp/$arch:/tests:ro" -w /tests alpine:3.22 ./gpy.test -test.run "$shared"
 }
 # On a real amd64 kernel. Docker cannot do this on another processor: it
 # translates the program, leaves out the system call filter, and workers do
@@ -99,6 +103,7 @@ all)
 	# In groups: tests of time limits fail on a machine that is overloaded.
 	together lint adapter
 	together test linux
+	together shared
 	# The machines take minutes, but only the processors given to Docker.
 	together amd64 rest
 	;;

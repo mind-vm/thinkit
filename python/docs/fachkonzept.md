@@ -138,6 +138,8 @@ Darum zwei Stufen hinter derselben API:
 | Grundkosten | sehr gering | ein Go-Prozess pro Worker |
 | Geeignet für | CLI, Tests, eigene oder geprüfte Skripte | fremder Code, mehrere Mandanten |
 
+Dazwischen liegt `PoolConfig.Processes`: wenige Prozesse, in denen jeweils viele Skripte gleichzeitig laufen. Ein schwerer Fehler trifft dann die Skripte in einem davon, nicht die Anwendung.
+
 ```mermaid
 flowchart LR
     subgraph App[SaaS-Anwendung]
