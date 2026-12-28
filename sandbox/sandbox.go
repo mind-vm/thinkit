@@ -175,8 +175,8 @@ func New(packs ...Pack) *Sandbox {
 }
 
 // SetExecTimeout overrides the default 120s per-Execute wall-clock
-// cap. The cap does not run while a script waits on a person; see
-// WhileWaiting. Useful for tests (smaller) and for trusted operator scripts
+// cap. The cap does not run while a script waits on a person or on a
+// command that has a limit of its own; see WhileWaiting. Useful for tests (smaller) and for trusted operator scripts
 // (larger). Zero disables the timeout entirely — fine for fakes.
 func (s *Sandbox) SetExecTimeout(d time.Duration) {
 	s.execTimeout = d
@@ -188,6 +188,7 @@ func (s *Sandbox) SetExecTimeout(d time.Duration) {
 // to the budget made a slow approver see "execution timeout exceeded"
 // instead of their own reply. The budget is paused, not extended, so a script
 // that burns CPU after the wait is still cut off at the remaining time.
+// exec() uses it too: a command has its own timeout.
 //
 // Cancelling the context of ExecuteTurnContext still interrupts the script
 // immediately: that watcher is independent of this timer. fn must therefore

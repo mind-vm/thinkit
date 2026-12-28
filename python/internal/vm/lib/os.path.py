@@ -161,6 +161,11 @@ def expanduser(path):
 def _info(path):
     try:
         return _files.stat(path)
+    except PermissionError:
+        # False would say that there is no such file, and nobody looked.
+        if _files.outside(path):
+            raise
+        return None
     except (OSError, ValueError):
         return None
 

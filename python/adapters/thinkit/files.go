@@ -59,6 +59,9 @@ func errText(err error) string {
 	return err.Error()
 }
 
+// Outside implements gpy.Outsider.
+func (w *workspaceFiles) Outside(string) string { return w.r.cfg.Outside }
+
 func (w *workspaceFiles) Stat(ctx context.Context, name string) (gpy.FileInfo, error) {
 	v, err := w.call(ctx, "_fileStat", name)
 	if err != nil {

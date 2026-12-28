@@ -87,6 +87,13 @@ func retryHintForError(errMsg string) string {
 			"like (a+)+, or search with indexOf or line by line."
 	}
 
+	// The script's own clock, see sandbox.SetExecTimeout.
+	if strings.Contains(lower, "execution timeout exceeded") {
+		return "The script ran longer than one script may and was stopped; run again unchanged, it takes as long again. " +
+			"Look for a loop that does not end, or do the work in several smaller scripts. What it did before is not " +
+			"undone: check the current state before you repeat a write."
+	}
+
 	if strings.Contains(lower, "memory limit of ") && strings.Contains(lower, " exceeded") {
 		return "The script held too much at once. Work through the data in parts and keep only what you need, " +
 			"such as counts or the matching lines; a loop that never ends does this too."

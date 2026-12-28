@@ -62,6 +62,9 @@ type Config struct {
 	// project, which scripts see as the current directory. Every access is a
 	// call of the pack's own functions, with their checks, approvals and events.
 	Files string
+	// Outside is added to the error for a path outside of Files. It should say
+	// what reaches such a file, if anything does.
+	Outside string
 	// Hints say what to use for something scripts cannot have. The keys are
 	// modules ("subprocess") and their members ("os.system").
 	Hints map[string]string
