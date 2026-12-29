@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/mind-vm/thinkit/sandbox"
 )
@@ -41,6 +42,8 @@ func (l *loop) act(ctx context.Context, env *runEnv, view runView) (StepResult, 
 
 	start := time.Now()
 	_, jsSpan := l.tracer.Start(env.turnCtx, spanExecuteJS)
+	// Only the span: the script keeps the deadline of ctx.
+	jsCtx := trace.ContextWithSpan(ctx, jsSpan)
 	env.sb.SetBlocks(ExtractDataBlocks(reply))
 	// The step's own identity, so a call made by this script can be told
 	// apart from the same call in another script; Seq 0 (a step the store
@@ -76,9 +79,9 @@ func (l *loop) act(ctx context.Context, env *runEnv, view runView) (StepResult, 
 	}
 	if execErr == nil {
 		if lang != nil {
-			logs, ret, execErr = lang.Run(ctx, env.sb, jsCode, stateIn, l.cfg.MaxStateBytes)
+			logs, ret, execErr = lang.Run(jsCtx, env.sb, jsCode, stateIn, l.cfg.MaxStateBytes)
 		} else {
-			logs, ret, execErr = env.sb.ExecuteTurnContext(ctx, jsCode, stateIn)
+			logs, ret, execErr = env.sb.ExecuteTurnContext(jsCtx, jsCode, stateIn)
 		}
 		effects = env.sb.TurnEffects()
 		if n, ok := lang.(effectNamer); ok {

@@ -191,6 +191,7 @@ err = host.Files(files, "/projekt") // was os.getcwd() zeigt
 - **Speicher:** Für die Worker das Doppelte von `MemoryBudget` einplanen, dazu den Bedarf der App. Gemessen: 8 Läufe an der Grenze von je 64 MB belegten zusammen 1.008 MB.
 - **Speichermangel:** Der Kernel beendet zuerst Worker, nicht die App.
 - **Monitoring:** Die Worker heißen in Prozesslisten `gpy-worker`. Werte pro Mandant liefern `OnRun` und `pool.Stats()`.
+- **Traces:** Mit dem Adapter für thinkit entsteht je Skript der Span `gpy.run` und je Aufruf der Anwendung `gpy.call`, siehe [dort](adapters/thinkit/README.md#traces).
 
 ### Ablauf als Diagramm
 

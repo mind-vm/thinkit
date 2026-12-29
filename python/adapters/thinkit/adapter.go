@@ -89,6 +89,7 @@ type run struct {
 	halted error // what stopped the sandbox, see halts
 	turn   bool
 	now    time.Time
+	calls  int // spans of them
 }
 
 const entry = "__gpy"
@@ -154,7 +155,7 @@ func (r *Runner) bind(spec sandbox.FuncSpec, f Func) error {
 	if len(f.Options) > n {
 		return fmt.Errorf("thinkit: %s has %d options and only %d parameters", f.Name, len(f.Options), n)
 	}
-	goFn := r.function(fn, n, f.Options)
+	goFn := r.function(f.Name, fn, n, f.Options)
 	module, _ := splitName(f.Name)
 	if module == "" {
 		return r.host.Func(f.Signature, goFn)
@@ -249,8 +250,9 @@ func variadic(n int, f func(ctx context.Context, args []any) (any, error)) any {
 // function calls a gated function of the sandbox. It runs on the goroutine
 // that executes the sandbox, as goja requires: gpy calls host functions on
 // the goroutine that called Pool.Run.
-func (r *Runner) function(fn goja.Value, n int, options []string) any {
-	return variadic(n, func(ctx context.Context, args []any) (any, error) {
+func (r *Runner) function(name string, fn goja.Value, n int, options []string) any {
+	return variadic(n, func(ctx context.Context, args []any) (_ any, err error) {
+		defer r.traceCall(ctx, name)(&err)
 		if len(options) > 0 {
 			opts := map[string]any{}
 			for i, v := range args[n-len(options):] {
@@ -455,7 +457,9 @@ func (r *Runner) execute(ctx context.Context, name, src string, opt Options, tur
 		if turn {
 			opt.Seed = uint64(r.js("Math", "random").ToFloat() * (1 << 53))
 		}
-		res, err = r.cfg.Pool.Run(pyCtx, gpy.Job{Tenant: r.cfg.Tenant, Name: name, Source: src, Check: true, RunOptions: gpy.RunOptions{
+		spanCtx, end := traceRun(pyCtx, name)
+		defer func() { end(res, err, r.run.halted) }()
+		res, err = r.cfg.Pool.Run(spanCtx, gpy.Job{Tenant: r.cfg.Tenant, Name: name, Source: src, Check: true, RunOptions: gpy.RunOptions{
 			Limits: r.cfg.Limits, Inputs: opt.Inputs, Keep: opt.Keep, Vars: opt.Vars, Host: r.host, Seed: &opt.Seed, Now: func() time.Time { return r.run.now }}})
 		if r.run.halted != nil {
 			panic(r.run.halted) // continue to stop the sandbox
@@ -494,9 +498,9 @@ func (r *Runner) Global(global, module, signature string) error {
 		return err
 	}
 	if module == "" {
-		return r.host.Func(signature, r.function(fn, n, nil))
+		return r.host.Func(signature, r.function(global, fn, n, nil))
 	}
-	return r.host.ModuleFunc(module, signature, r.function(fn, n, nil))
+	return r.host.ModuleFunc(module, signature, r.function(global, fn, n, nil))
 }
 
 // js calls a function of the sandbox itself, such as Date.now.

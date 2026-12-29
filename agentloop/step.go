@@ -153,7 +153,10 @@ func (l *loop) Step(ctx context.Context, req StepRequest) (res StepResult, err e
 		attribute.String(attrSessionID, req.SessionID),
 	))
 	defer func() {
-		if err != nil {
+		// An engine asks for the next step to learn whether there is one. These
+		// two are answers, and as errors they would make every healthy
+		// workflow look broken.
+		if err != nil && !errors.Is(err, ErrNoOpenRun) && !errors.Is(err, ErrRunSuspended) {
 			rerr := redactErr(l.cfg.Redactor, err)
 			span.RecordError(rerr)
 			span.SetStatus(codes.Error, rerr.Error())

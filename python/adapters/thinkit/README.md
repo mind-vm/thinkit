@@ -69,6 +69,26 @@ Schreibt ein Modell Dateien aus JavaScript, beendet ein Backtick im Inhalt das T
 - `ExtractScript` übersteht Codeblöcke im Text: Der Block endet erst dort, wo vollständiges Python steht.
 - thinkit erprobt für JavaScript Heredocs und Zeilenlisten. Damit sanken die Fehler bei neuen Dateien dort von 11 auf 2 bis 3 von 30. Ein Vergleich mit Python muss dagegen antreten, nicht gegen den alten Stand.
 
+## Traces
+
+Läuft ein Skript innerhalb eines aufgezeichneten Spans von OpenTelemetry, etwa in der Agentenschleife mit `TracerProvider`, entstehen von selbst zwei Arten von Spans. Einzustellen ist nichts.
+
+**`gpy.run`** gibt es einmal je Skript:
+
+| Feld | |
+|---|---|
+| `gpy.outcome` | `ok`, `exception`, `check` (Prüfung vor dem Lauf), `limit`, `worker` (Prozess ausgefallen), `rejected` (Pool voll), `halted` (wartet, etwa auf eine Freigabe, oder die Sandbox hat es beendet), `internal`, `error` |
+| `gpy.outcome.detail` | welches Limit (`memory`, `steps`, `time`, `host calls`, `canceled`) oder welche Exception. Eigene Klassen des Skripts heißen `other` |
+| `gpy.line` | Zeile des Fehlers |
+| `gpy.wait_us`, `gpy.check_us` | Warten im Pool, Prüfen und Übersetzen |
+| `gpy.exec_us`, `gpy.host_us`, `gpy.cpu_us` | Rechenzeit, Zeit in der Anwendung, CPU-Zeit (nur mit eigenem Prozess je Skript) |
+| `gpy.steps`, `gpy.host_calls`, `gpy.output_bytes` | Schritte, Aufrufe der Anwendung, Größe der Ausgabe |
+| `gpy.memory.peak_bytes`, `gpy.memory.allocated_bytes` | Speicherspitze und Summe, beides geschätzt |
+
+**`gpy.call`** gibt es für jeden der ersten 100 Aufrufe der Anwendung, mit `gpy.call.name` und `gpy.line`.
+
+**Inhalte stehen in keinem der beiden:** weder Skript noch Argumente, Ausgaben oder Fehlertexte. Für die Spans der Agentenschleife gilt das nicht von selbst. Dort gehört ein Provider hin, der Fehlertexte weglässt.
+
 ## Was fehlt
 
 - Packs, die Funktionen im Runtime ablegen oder goja-Werte zurückgeben

@@ -228,3 +228,18 @@ func (e *erroringLLM) Complete(context.Context, llm.CompletionRequest) (llm.Comp
 func (e *erroringLLM) Stream(context.Context, llm.CompletionRequest, func(string)) (llm.CompletionResponse, error) {
 	return llm.CompletionResponse{}, e.err
 }
+
+// Asking for a step when no run is open is how an engine finds out, not a
+// failure.
+func TestStep_SpanOfNoOpenRunIsNoError(t *testing.T) {
+	tp, sr := newRecordingTracerProvider()
+	sessions := newMemorySessions()
+	sessions.put("s1", agentloop.Session{ID: "s1"})
+	loop := agentloop.New(agentloop.Config{LLM: newFakeLLM("fake"), Sessions: sessions, Steps: newMemorySteps(), SandboxBuilder: emptyBuilder{}, TracerProvider: tp})
+	if _, err := loop.Step(context.Background(), agentloop.StepRequest{SessionID: "s1"}); !errors.Is(err, agentloop.ErrNoOpenRun) {
+		t.Fatalf("got %v", err)
+	}
+	if s := findSpan(sr.Ended(), "agentloop.step"); s == nil || s.Status().Code == codes.Error {
+		t.Errorf("span %+v", s)
+	}
+}
