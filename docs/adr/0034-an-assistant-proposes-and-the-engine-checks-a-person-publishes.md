@@ -180,6 +180,10 @@ could publish against `@2`.
   principal holding `author` is also refused `replay` (it reads production
   data, like `shadow`). The Vorlage no longer reports an unchanged pricing as
   a change.
+- 2026-12-29 — Two answers decided after an oracle found them open: an
+  `Idempotency-Key` names one request across all kinds of write, also between
+  opening a case and changing one; and confirming again after criteria were
+  added is a conflict, because the added ones stay unconfirmed.
 - 2026-12-14 — The MCP face of the same separation is
   [ADR-0035](0035-the-engine-is-reachable-as-an-mcp-server-publishing-is-not-a-tool.md)
   (Phase 2.7): the tool list has no publish, confirm or decline, and the
