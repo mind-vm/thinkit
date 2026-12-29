@@ -76,10 +76,17 @@ type Config struct {
 	// NoCacheMarks sends Claude models requests without cache marks, for a
 	// host that rejects them. See cacheMarks.
 	NoCacheMarks bool
+
+	// OriginHeaders tells the gateway which agent, run and person a call is
+	// for (see WithOrigin). Only for a gateway that has the tags "agent"
+	// and "lauf" released and a key that may name members: it rejects the
+	// headers otherwise, and any other host would learn who is asking.
+	OriginHeaders bool
 }
 
 // ConfigFromEnv reads OPENAI_API_KEY / OPENAI_CHAT_MODEL / OPENAI_BASE_URL /
-// OPENAI_REASONING_EFFORT / OPENAI_MAX_RETRIES / OPENAI_CACHE_MARKS.
+// OPENAI_REASONING_EFFORT / OPENAI_MAX_RETRIES / OPENAI_CACHE_MARKS /
+// OPENAI_ORIGIN_HEADERS.
 //
 //	OPENAI_API_KEY          — required to actually build a client.
 //	OPENAI_CHAT_MODEL       — default "gpt-4o-mini"; override to match
@@ -96,6 +103,7 @@ type Config struct {
 //	                          default 3. "0" disables retrying. A value
 //	                          that isn't an integer is ignored.
 //	OPENAI_CACHE_MARKS      — optional; "off" sets Config.NoCacheMarks.
+//	OPENAI_ORIGIN_HEADERS   — optional; "on" sets Config.OriginHeaders.
 func ConfigFromEnv() Config {
 	cfg := Config{
 		APIKey:          os.Getenv("OPENAI_API_KEY"),
@@ -103,6 +111,7 @@ func ConfigFromEnv() Config {
 		BaseURL:         envOr("OPENAI_BASE_URL", defaultBaseURL),
 		ReasoningEffort: os.Getenv("OPENAI_REASONING_EFFORT"),
 		NoCacheMarks:    os.Getenv("OPENAI_CACHE_MARKS") == "off",
+		OriginHeaders:   os.Getenv("OPENAI_ORIGIN_HEADERS") == "on",
 	}
 	// "0" has to mean "no retries", but Config's zero value means
 	// "use the default" — so map an explicit 0 onto the negative
@@ -145,6 +154,7 @@ type openAIClient struct {
 	retryBaseDelay  time.Duration
 	idleTimeout     time.Duration // <= 0: no idle watchdog on a stream
 	noCacheMarks    bool
+	originHeaders   bool
 }
 
 // NewOpenAI builds a Client from cfg. Returns an error if both APIKey
@@ -189,6 +199,7 @@ func NewOpenAI(cfg Config) (Client, error) {
 		retryBaseDelay:  retryBaseDelay,
 		idleTimeout:     idle,
 		noCacheMarks:    cfg.NoCacheMarks,
+		originHeaders:   cfg.OriginHeaders,
 	}, nil
 }
 
@@ -748,6 +759,9 @@ func (c *openAIClient) doJSONPost(ctx context.Context, path string, body []byte)
 		}
 		for k, v := range c.headers {
 			req.Header.Set(k, v)
+		}
+		if c.originHeaders {
+			OriginFrom(ctx).setHeaders(req.Header)
 		}
 
 		hint := absentRetryAfter()
