@@ -62,12 +62,20 @@ func (*Delta) class() *Class    { return clsDelta }
 func (*Date) class() *Class     { return clsDate }
 func (*DateTime) class() *Class { return clsDateTime }
 func (*Clock) class() *Class    { return clsClock }
+func (z *Zone) trace(t *tracer) {
+	t.size += int64(len(z.name))
+	if z.loc != nil {
+		t.size += zoneSize
+	}
+}
 func (z *Zone) class() *Class {
 	if z.loc != nil {
 		return clsZoneInfo
 	}
 	return clsTimezone
 }
+
+const zoneSize = 6000 // a time zone with its changes
 
 const (
 	usSec = int64(1_000_000)
@@ -1254,7 +1262,7 @@ func init() {
 		if e != nil || n == "" || n == "Local" {
 			return None, vm.raiseArgs(excZone, vm.str("No time zone found with key "+n))
 		}
-		vm.charge(256)
+		vm.charge(zoneSize)
 		z := obj(&Zone{loc: loc, name: n})
 		vm.intern("tz:"+n, z)
 		return z, nil

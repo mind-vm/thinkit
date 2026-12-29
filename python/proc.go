@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -43,13 +44,16 @@ type proc struct {
 	killOnce sync.Once
 	dead     chan struct{} // closed after the process was reaped
 	stderr   tail
-	bad      string // why the frames ended, if it was a protocol error
+	bad      atomic.Pointer[string] // why the application ended it, if it did
 
 	filtered bool // system calls are filtered
 
 	runs  int
 	known []string // hashes of the programs in the worker's cache
 	since time.Time
+
+	sendMu sync.Mutex // guards in
+	shared *sharing   // nil if it runs one script at a time
 }
 
 type frame struct {
@@ -81,8 +85,9 @@ func (t *tail) String() string {
 }
 
 // startProc starts a worker. exited is called once after the process has
-// ended and was reaped, but only if startProc returned no error.
-func startProc(ctx context.Context, command []string, modules []byte, exited func(*proc)) (*proc, error) {
+// ended and was reaped, but only if startProc returned no error. With parallel
+// above 0 it is a shared process, for about that many scripts at a time.
+func startProc(ctx context.Context, command []string, modules []byte, parallel int, exited func(*proc)) (*proc, error) {
 	childIn, in, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -98,6 +103,11 @@ func startProc(ctx context.Context, command []string, modules []byte, exited fun
 	w.cmd = exec.Command(command[0], command[1:]...)
 	w.cmd.Args[0] = "gpy-worker" // for process lists
 	w.cmd.Env = []string{workerEnv + "=1", "GOMAXPROCS=2"}
+	version := workerVersion
+	if parallel > 0 {
+		version, w.shared = sharedVersion, &sharing{lines: map[uint64]*line{}}
+		w.cmd.Env = []string{workerEnv + "=1", sharedEnv + "=1", fmt.Sprintf("GOMAXPROCS=%d", max(2, min(parallel, runtime.NumCPU())))}
+	}
 	w.cmd.Stdin, w.cmd.Stdout, w.cmd.Stderr = childIn, childOut, &w.stderr
 	w.cmd.WaitDelay = time.Second
 	err = startWorker(w.cmd)
@@ -128,7 +138,7 @@ func startProc(ctx context.Context, command []string, modules []byte, exited fun
 				<-w.dead
 				return &WorkerError{Reason: "it did not start: " + w.cmd.ProcessState.String(), Stderr: w.stderr.String()}
 			}
-			if v, err := wire.Fields(f.body, 2, false); f.kind != msgHello || err != nil || v[0] != int64(workerVersion) {
+			if v, err := wire.Fields(f.body, 2, false); f.kind != msgHello || err != nil || v[0] != int64(version) {
 				return &WorkerError{Reason: "it is a different program or version"}
 			} else {
 				w.filtered = v[1] == true
@@ -159,6 +169,12 @@ func (w *proc) kill() {
 	})
 }
 
+// fail kills the process and remembers the first reason.
+func (w *proc) fail(why string) {
+	w.bad.CompareAndSwap(nil, &why)
+	w.kill()
+}
+
 func (w *proc) alive() bool {
 	select {
 	case <-w.dead:
@@ -171,15 +187,24 @@ func (w *proc) alive() bool {
 func (w *proc) read(out *os.File) {
 	defer out.Close()
 	defer close(w.frames)
+	if w.shared != nil {
+		defer w.shared.end()
+	}
 	r := bufio.NewReader(out)
 	for {
 		kind, body, err := wire.ReadFrame(r, w.limit.Load)
 		if err != nil {
 			if errors.Is(err, wire.ErrData) || errors.Is(err, wire.ErrSize) {
-				w.bad = err.Error()
-				w.kill()
+				w.fail(err.Error())
 			}
 			return
+		}
+		if kind == wire.Tagged && w.shared != nil {
+			if err := w.shared.deliver(body); err != nil {
+				w.fail(err.Error())
+				return
+			}
+			continue
 		}
 		select {
 		case w.frames <- frame{kind, body}:
@@ -190,6 +215,8 @@ func (w *proc) read(out *os.File) {
 }
 
 func (w *proc) send(kind byte, fields ...any) error {
+	w.sendMu.Lock()
+	defer w.sendMu.Unlock()
 	w.in.SetWriteDeadline(time.Now().Add(sendTimeout)) // unsupported on some systems
 	return wire.WriteFrame(w.in, kind, fields...)
 }
@@ -200,6 +227,11 @@ var errNotSent = errors.New("gpy: worker was not available")
 // run executes a job. Afterwards the worker may be used again only if
 // healthy is set.
 func (w *proc) run(ctx context.Context, m *runMsg, opt *RunOptions, res *Result) (names []string, healthy bool, err error) {
+	return (&line{w: w, frames: w.frames}).run(ctx, m, opt, res)
+}
+
+func (l *line) run(ctx context.Context, m *runMsg, opt *RunOptions, res *Result) (names []string, healthy bool, err error) {
+	w := l.w
 	ctx, cancel := opt.Limits.timeout(ctx)
 	defer cancel()
 	canceled := func() error { return &LimitError{Kind: vm.LimitCanceled, Cause: ctx.Err()} }
@@ -211,7 +243,7 @@ func (w *proc) run(ctx context.Context, m *runMsg, opt *RunOptions, res *Result)
 	if opt.Keep || len(opt.Vars) > 0 {
 		limit = min(limit+max(lim.Exchange, int64(len(opt.Vars)))+maxOverhead, 1<<30)
 	}
-	w.limit.Store(limit)
+	l.allow(limit)
 	funcs := map[string]vm.HostFunc{}
 	m.host = m.host[:0]
 	if opt.Host != nil {
@@ -226,21 +258,21 @@ func (w *proc) run(ctx context.Context, m *runMsg, opt *RunOptions, res *Result)
 			}
 		}
 	}
-	known := m.hash == "" || slices.Contains(w.known, m.hash)
+	known := m.hash == "" || !l.shared() && slices.Contains(w.known, m.hash)
 	if known {
 		c := *m
 		c.program = []byte{}
 		m = &c
 	}
-	w.runs++
-	if err := w.send(msgRun, m.fields()...); err != nil {
+	if err := l.send(msgRun, m.fields()...); err != nil {
 		var pe *os.PathError
 		if errors.As(err, &pe) {
+			w.kill() // a part of it may have been sent
 			return nil, false, errNotSent
 		}
 		return nil, true, fmt.Errorf("inputs: %w", err) // nothing was sent
 	}
-	if !known {
+	if !known && !l.shared() {
 		if w.known = append(w.known, m.hash); len(w.known) > programCache {
 			w.known = w.known[1:]
 		}
@@ -255,12 +287,12 @@ func (w *proc) run(ctx context.Context, m *runMsg, opt *RunOptions, res *Result)
 	stop := func() {
 		if done != nil {
 			done = nil
-			w.send(msgCancel)
+			l.send(msgCancel)
 			expired = time.After(killDelay)
 		}
 	}
 	protocol := func(what string) (names []string, healthy bool, err error) {
-		w.kill()
+		w.fail("invalid message: " + what)
 		return nil, false, &WorkerError{Reason: "invalid message: " + what}
 	}
 	// An independent check in case the worker's own ones fail.
@@ -271,17 +303,21 @@ func (w *proc) run(ctx context.Context, m *runMsg, opt *RunOptions, res *Result)
 		var ok bool
 		select {
 		case <-memory.C:
-			if residentMemory(w.cmd.Process.Pid) > maxResident(lim.Memory) {
+			if residentMemory(w.cmd.Process.Pid) > maxResident(l.memory(lim.Memory)) {
+				if l.shared() { // nobody knows whose it is
+					w.fail(sharedMemory)
+					continue
+				}
 				w.kill()
 				return nil, false, &LimitError{Kind: vm.LimitMemory, Limit: lim.Memory}
 			}
 			continue
-		case f, ok = <-w.frames:
+		case f, ok = <-l.frames:
 		case <-done:
 			stop()
 			continue
 		case <-expired:
-			w.kill()
+			l.abandon()
 			return nil, false, canceled()
 		}
 		if !ok {
@@ -335,9 +371,15 @@ func (w *proc) run(ctx context.Context, m *runMsg, opt *RunOptions, res *Result)
 			if opt.Now != nil {
 				now = opt.Now()
 			}
-			if e := w.send(msgAnswer, id, v, typ, msg, now); e != nil && w.alive() {
-				w.send(msgAnswer, id, nil, "TypeError", clip(e.Error(), 1024), now)
+			if e := l.send(msgAnswer, id, v, typ, msg, now); e != nil && w.alive() {
+				l.send(msgAnswer, id, nil, "TypeError", clip(e.Error(), 1024), now)
 			}
+		case msgStuck:
+			if !l.shared() {
+				return protocol("type")
+			}
+			l.abandon()
+			return nil, false, &LimitError{Kind: vm.LimitTime, Limit: int64(lim.ExecTime)}
 		case msgDone:
 			names, err := parseDone(f.body, res)
 			if errors.Is(err, wire.ErrData) {
@@ -372,7 +414,11 @@ func frameLimit(l vm.Limits) int64 {
 
 // exitError explains why the worker has ended.
 func (w *proc) exitError(lim vm.Limits) error {
-	switch w.cmd.ProcessState.ExitCode() {
+	code := w.cmd.ProcessState.ExitCode()
+	if w.shared != nil && code == exitMemory {
+		return &WorkerError{Reason: sharedMemory, Stderr: w.stderr.String()}
+	}
+	switch code {
 	case exitMemory:
 		return &LimitError{Kind: vm.LimitMemory, Limit: lim.Memory}
 	case exitOverdue:
@@ -381,8 +427,8 @@ func (w *proc) exitError(lim vm.Limits) error {
 		return &LimitError{Kind: vm.LimitCanceled, Cause: context.DeadlineExceeded}
 	}
 	reason := w.cmd.ProcessState.String()
-	if w.bad != "" {
-		reason = w.bad
+	if b := w.bad.Load(); b != nil {
+		reason = *b
 	}
 	return &WorkerError{Reason: reason, Stderr: w.stderr.String()}
 }

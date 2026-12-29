@@ -402,6 +402,38 @@ func WriteFrame(w io.Writer, kind byte, fields ...any) error {
 	return err
 }
 
+// Tagged is the kind of the frames that belong to one of several runs in a
+// process. Their body starts with the number of the run and the real kind.
+const Tagged = 'S'
+
+const tagSize = 9
+
+// WriteTagged is WriteFrame for the run with this number.
+func WriteTagged(w io.Writer, id uint64, kind byte, fields ...any) error {
+	b := make([]byte, 5+tagSize, 256)
+	b[4] = Tagged
+	binary.LittleEndian.PutUint64(b[5:], id)
+	b[5+tagSize-1] = kind
+	b, err := Append(b, fields)
+	if err != nil {
+		return err
+	}
+	if len(b)-4 > math.MaxInt32 {
+		return ErrSize
+	}
+	binary.LittleEndian.PutUint32(b, uint32(len(b)-4))
+	_, err = w.Write(b)
+	return err
+}
+
+// Untag splits the body of a tagged frame.
+func Untag(body []byte) (id uint64, kind byte, rest []byte, err error) {
+	if len(body) < tagSize {
+		return 0, 0, nil, ErrData
+	}
+	return binary.LittleEndian.Uint64(body), body[tagSize-1], body[tagSize:], nil
+}
+
 // ReadFrame reads a frame of at most limit() bytes and returns its undecoded
 // fields. The limit is asked for when the frame arrives.
 func ReadFrame(r *bufio.Reader, limit func() int64) (kind byte, body []byte, err error) {

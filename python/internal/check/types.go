@@ -34,6 +34,36 @@ type typ struct {
 	soft bool // seen in the code, but other code may have changed it meanwhile
 	fn   *function
 	cls  *class
+	// below is the number of types in elts, in theirs and so on. Types share
+	// parts: without a limit, (a, a) in a loop is a tree of any size.
+	below int
+}
+
+const maxBelow = 100
+
+// build completes a type with elts. In one that would get too large nothing is
+// known about the parts, so that no work on types depends on what a script
+// nests.
+func build(t typ) *typ {
+	count := func() {
+		t.below = len(t.elts)
+		for _, e := range t.elts {
+			t.below += e.below
+		}
+	}
+	if count(); t.below > maxBelow {
+		t.elts = slices.Clone(t.elts)
+		for i, e := range t.elts {
+			if e.below > 0 {
+				t.elts[i] = tAny
+			}
+		}
+		if count(); t.below > maxBelow { // a long tuple
+			t.elts, t.vary = []*typ{tAny}, true
+			count()
+		}
+	}
+	return &t
 }
 
 type function struct {
@@ -57,7 +87,8 @@ type param struct {
 type class struct {
 	name     string
 	bases    []*class
-	opaque   bool // unknown base, decorator or dynamic attributes
+	all      []*class // the class and what it inherits from, each once, in the order of a search
+	opaque   bool     // unknown base, decorator or dynamic attributes
 	attrs    map[string]*typ
 	fields   []param // dataclass fields
 	data     bool
@@ -78,10 +109,10 @@ var (
 )
 
 func basic(n string) *typ  { return &typ{k: kBasic, name: n} }
-func list(e *typ) *typ     { return &typ{k: kList, elts: []*typ{plain(e)}} }
-func set(e *typ) *typ      { return &typ{k: kSet, elts: []*typ{plain(e)}} }
-func dict(k, v *typ) *typ  { return &typ{k: kDict, elts: []*typ{plain(k), plain(v)}} }
-func tuple(e ...*typ) *typ { return &typ{k: kTuple, elts: e} }
+func list(e *typ) *typ     { return build(typ{k: kList, elts: []*typ{plain(e)}}) }
+func set(e *typ) *typ      { return build(typ{k: kSet, elts: []*typ{plain(e)}}) }
+func dict(k, v *typ) *typ  { return build(typ{k: kDict, elts: []*typ{plain(k), plain(v)}}) }
+func tuple(e ...*typ) *typ { return build(typ{k: kTuple, elts: e}) }
 func inst(c *class) *typ   { return &typ{k: kInst, cls: c} }
 
 // guessed reports whether a finding about t is no reason to refuse the
@@ -189,6 +220,9 @@ func join(ts ...*typ) *typ {
 	soft := slices.ContainsFunc(ts, func(t *typ) bool { return t.soft })
 	var out []*typ
 	for _, t := range ts {
+		if len(out) > 6 {
+			return tAny
+		}
 		parts := []*typ{t}
 		if t.k == kUnion {
 			parts = t.elts
@@ -223,7 +257,11 @@ func join(ts ...*typ) *typ {
 		}
 		return out[0]
 	}
-	return &typ{k: kUnion, elts: out, soft: soft}
+	u := build(typ{k: kUnion, elts: out, soft: soft})
+	if slices.Contains(u.elts, tAny) {
+		return tAny
+	}
+	return u
 }
 
 func declared(t *typ) *typ {
@@ -261,36 +299,38 @@ func without(t *typ, drop func(*typ) bool) *typ {
 
 func isNone(t *typ) bool { return t.k == kNone }
 
-func (c *class) sub(p *class) bool {
-	if c == p {
-		return true
-	}
+// maxBases limits what a class inherits from. Nothing is known about the
+// attributes of one with more.
+const maxBases = 100
+
+// inherit fills all once the bases are known.
+func (c *class) inherit() {
+	c.all = []*class{c}
 	for _, b := range c.bases {
-		if b.sub(p) {
-			return true
+		for _, x := range b.all {
+			if !slices.Contains(c.all, x) {
+				c.all = append(c.all, x)
+			}
+		}
+		if len(c.all) > maxBases {
+			c.all, c.bases, c.fields, c.opaque = c.all[:1], nil, nil, true
+			return
 		}
 	}
-	return false
 }
 
+func (c *class) sub(p *class) bool { return c == p || slices.Contains(c.all, p) }
+
 func (c *class) isOpaque() bool {
-	if c.opaque {
-		return true
-	}
-	for _, b := range c.bases {
-		if b.isOpaque() {
-			return true
-		}
-	}
-	return false
+	return c.opaque || slices.ContainsFunc(c.all, func(b *class) bool { return b.opaque })
 }
 
 func (c *class) find(n string) (*typ, bool) {
 	if t, ok := c.attrs[n]; ok {
 		return t, true
 	}
-	for _, b := range c.bases {
-		if t, ok := b.find(n); ok {
+	for _, b := range c.all {
+		if t, ok := b.attrs[n]; ok {
 			return t, true
 		}
 	}
@@ -431,7 +471,7 @@ func init() {
 	}
 	methodRet["list.pop"] = func(t *typ) *typ { return t.elts[0] }
 	methodRet["set.pop"] = func(t *typ) *typ { return t.elts[0] }
-	methodRet["dict.keys"] = func(t *typ) *typ { return &typ{k: kBasic, name: "dict_keys", elts: t.elts[:1]} }
-	methodRet["dict.values"] = func(t *typ) *typ { return &typ{k: kBasic, name: "dict_values", elts: t.elts[1:]} }
-	methodRet["dict.items"] = func(t *typ) *typ { return &typ{k: kBasic, name: "dict_items", elts: []*typ{tuple(t.elts...)}} }
+	methodRet["dict.keys"] = func(t *typ) *typ { return build(typ{k: kBasic, name: "dict_keys", elts: t.elts[:1]}) }
+	methodRet["dict.values"] = func(t *typ) *typ { return build(typ{k: kBasic, name: "dict_values", elts: t.elts[1:]}) }
+	methodRet["dict.items"] = func(t *typ) *typ { return build(typ{k: kBasic, name: "dict_items", elts: []*typ{tuple(t.elts...)}}) }
 }

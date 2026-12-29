@@ -63,6 +63,7 @@ type funcIter struct {
 	name *Class
 	fn   func(vm *VM) (Value, bool, error)
 	refs []Value
+	size int64 // of what else it holds
 	done bool
 }
 
@@ -91,7 +92,7 @@ func (i *tupleIter) trace(t *tracer) { t.values(i.items); t.object(i.src) }
 func (i *strIter) trace(t *tracer)   { t.object(i.src) }
 func (i *dictIter) trace(t *tracer)  { t.object(i.src) }
 func (d *dictView) trace(t *tracer)  { t.object(d.d) }
-func (f *funcIter) trace(t *tracer)  { t.size += int64(128 + 24*len(f.refs)); t.values(f.refs) }
+func (f *funcIter) trace(t *tracer)  { t.size += int64(128+24*len(f.refs)) + f.size; t.values(f.refs) }
 
 func (it *rangeIter) next(*VM) (Value, bool, error) {
 	if it.n <= 0 {
@@ -179,6 +180,14 @@ func (f *funcIter) next(vm *VM) (Value, bool, error) {
 func (vm *VM) funcIter(cls *Class, refs []Value, fn func(vm *VM) (Value, bool, error)) Value {
 	vm.charge(int64(224 + 24*len(refs)))
 	return obj(&funcIter{name: cls, fn: fn, refs: refs})
+}
+
+// holding is funcIter for a closure that holds size bytes besides refs.
+func (vm *VM) holding(size int64, cls *Class, refs []Value, fn func(vm *VM) (Value, bool, error)) Value {
+	vm.charge(size)
+	v := vm.funcIter(cls, refs, fn)
+	v.ref.(*funcIter).size = size
+	return v
 }
 
 func (vm *VM) iterable(v Value) bool {

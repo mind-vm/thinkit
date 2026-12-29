@@ -104,6 +104,32 @@ type reProg struct {
 	first  *reFirst
 	start  bool    // can only match at the start of the text
 	run    *reInst // see runItem
+	size   int64   // see measure
+}
+
+// measure estimates the bytes a program holds. Repeats share their sets.
+func (p *reProg) measure(seen map[*reSet]bool) int64 {
+	n := int64(160 + 112*cap(p.ins) + len(p.prefix))
+	for _, s := range p.order {
+		n += int64(80 + len(s))
+	}
+	for i := range p.ins {
+		in := &p.ins[i]
+		if in.fx != nil {
+			n += 24
+		}
+		if in.fy != nil {
+			n += 24
+		}
+		if in.set != nil && !seen[in.set] {
+			seen[in.set] = true
+			n += int64(64 + 4*cap(in.set.ranges) + cap(in.set.class))
+		}
+		if in.sub != nil {
+			n += in.sub.measure(seen)
+		}
+	}
+	return n
 }
 
 // firstOf returns the characters with which a match continuing at pc can
@@ -231,7 +257,16 @@ type reParser struct {
 	p     *reProg
 	regs  int
 	depth int
+	nodes int
 	open  map[int]bool
+}
+
+// count limits the syntax tree, which is much larger than the pattern. A
+// program has about one instruction for a node.
+func (p *reParser) count() {
+	if p.nodes++; p.nodes > 4*maxReInst {
+		p.fail("pattern too large", 0)
+	}
 }
 
 const maxReInst = 20000
@@ -324,6 +359,7 @@ func (p *reParser) alt() *reNode {
 	n := &reNode{kind: nAlt, subs: []*reNode{p.cat()}}
 	for p.peek() == '|' {
 		p.i++
+		p.count()
 		n.subs = append(n.subs, p.cat())
 	}
 	if len(n.subs) == 1 {
@@ -352,6 +388,7 @@ func (p *reParser) cat() *reNode {
 			}
 		}
 		st := p.i
+		p.count()
 		a := p.atom()
 		if a == nil {
 			continue

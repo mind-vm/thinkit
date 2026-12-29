@@ -658,7 +658,8 @@ type typeVar struct {
 	name string
 }
 
-func (*typeVar) class() *Class { return clsTypeVar }
+func (*typeVar) class() *Class     { return clsTypeVar }
+func (v *typeVar) trace(t *tracer) { t.size += int64(len(v.name)) }
 
 var typingNamedTuple = &typingForm{hdr: hdr{static}, name: "NamedTuple", like: clsNamedTuple}
 

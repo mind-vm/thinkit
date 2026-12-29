@@ -887,6 +887,9 @@ func (vm *VM) nativeData(cls *Class, args []Value, kw KW) (v Value, own bool, er
 
 func (vm *VM) newInstance(cls *Class) Value {
 	vm.charge(72)
+	if cls.exc {
+		vm.charge(120)
+	}
 	return obj(&Instance{cls: cls, shape: vm.rootShape})
 }
 
@@ -1620,6 +1623,7 @@ func (vm *VM) run(err error) (Value, error) {
 			} else {
 				at := max(ip-1, 0)
 				if tb := pe.exc.exc; len(tb.tb) < 50 {
+					vm.charge(80) // the list doubles when it grows
 					tb.tb = append(tb.tb, TraceEntry{c.File, int(c.Lines[at]), c.Name})
 				}
 				for i := range c.Handled {

@@ -1,6 +1,7 @@
 package gpy
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"strings"
@@ -27,6 +28,12 @@ type CheckOptions struct {
 // names and modules, wrong arguments and types, and common mistakes. Code
 // without annotations is checked as far as types can be inferred.
 func Check(name, src string, opt CheckOptions) []Diagnostic {
+	return checkUntil(context.Background(), name, src, opt)
+}
+
+// checkUntil is Check, but gives up when ctx ends. The caller must look at ctx
+// before it uses the result.
+func checkUntil(ctx context.Context, name, src string, opt CheckOptions) []Diagnostic {
 	m, err := syntax.Parse(name, src)
 	if err == nil {
 		_, err = compile.Compile(m, "__main__", false, true)
@@ -38,7 +45,7 @@ func Check(name, src string, opt CheckOptions) []Diagnostic {
 		}
 		return []Diagnostic{{File: name, Line: 1, Col: 1, Code: "syntax", Error: true, Message: err.Error()}}
 	}
-	env := check.Env{Names: opt.Inputs, Local: localNames(opt.Modules)}
+	env := check.Env{Names: opt.Inputs, Local: localNames(opt.Modules), Stop: func() bool { return ctx.Err() != nil }}
 	if names, lost, err := vm.VarNames(opt.Vars); err == nil {
 		env.Names, env.Lost = append(names, env.Names...), lost
 	}

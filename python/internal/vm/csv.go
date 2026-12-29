@@ -50,12 +50,12 @@ var (
 	}()
 )
 
-func (*csvDialect) class() *Class    { return clsCSVDialect }
-func (*csvReader) class() *Class     { return clsCSVReader }
-func (*csvWriter) class() *Class     { return clsCSVWriter }
-func (*csvDialect) trace(*tracer)    {}
-func (r *csvReader) trace(t *tracer) { t.value(r.it); t.object(r.d) }
-func (w *csvWriter) trace(t *tracer) { t.value(w.write); t.object(w.d) }
+func (*csvDialect) class() *Class     { return clsCSVDialect }
+func (*csvReader) class() *Class      { return clsCSVReader }
+func (*csvWriter) class() *Class      { return clsCSVWriter }
+func (d *csvDialect) trace(t *tracer) { t.size += int64(len(d.term)) }
+func (r *csvReader) trace(t *tracer)  { t.value(r.it); t.object(r.d) }
+func (w *csvWriter) trace(t *tracer)  { t.value(w.write); t.object(w.d) }
 
 func (d *csvDialect) attr(vm *VM, n string) (Value, bool, error) {
 	char := func(r rune) (Value, bool, error) {

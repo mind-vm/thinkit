@@ -138,6 +138,8 @@ Darum zwei Stufen hinter derselben API:
 | Grundkosten | sehr gering | ein Go-Prozess pro Worker |
 | Geeignet für | CLI, Tests, eigene oder geprüfte Skripte | fremder Code, mehrere Mandanten |
 
+Dazwischen liegt `PoolConfig.Processes`: wenige Prozesse, in denen jeweils viele Skripte gleichzeitig laufen. Ein schwerer Fehler trifft dann die Skripte in einem davon, nicht die Anwendung.
+
 ```mermaid
 flowchart LR
     subgraph App[SaaS-Anwendung]
@@ -318,7 +320,7 @@ Eine Schleife, die nur kurzlebige Texte erzeugt, darf also beliebig lange laufen
 
 **Grenzen des Verfahrens:**
 
-- Es misst geschätzte Objektgrößen, nicht exakte Bytes des Go-Heaps.
+- Es misst geschätzte Objektgrößen, nicht exakte Bytes des Go-Heaps. Neue Objektarten gehören in `TestMemoryEstimate`: Zählt eine zu wenig, ist das Limit umgehbar, siehe [Sicherheitsprüfung](sicherheitspruefung.md).
 - Zwischen zwei Durchläufen ist eine kleine Überschreitung möglich. Vorschlag: höchstens 12,5 % des Limits.
 - Der Go-Heap enthält zusätzlich noch nicht aufgeräumten Müll. Für die Serverplanung sollte man das Doppelte des Gesamtbudgets ansetzen. Im Lasttest belegten 8 Läufe an der Grenze von je 64 MB zusammen 1.008 MB. `GOMEMLIMIT` dient als weitere Bremse.
 - Teiltexte müssen kopiert werden. Sonst hält ein einzelnes Zeichen unbemerkt einen Megabyte-Text am Leben.
@@ -335,6 +337,8 @@ Eine Schleife, die nur kurzlebige Texte erzeugt, darf also beliebig lange laufen
 Schritte sind bei gleicher gpy-Version und gleichen Eingaben immer gleich. Rechenzeit steigt dagegen, wenn der Server ausgelastet ist. Für Quoten und Abrechnung sind Schritte deshalb fairer.
 
 **Abbruch:** Die VM prüft in kurzen Abständen ein Signal. Eingebaute Operationen, die lange dauern können, müssen das ebenfalls tun. Eine hängende Host-Funktion kann gpy nicht beenden. Sie muss den `context` beachten.
+
+**Prüfung vor dem Lauf:** Sie hat eine feste Obergrenze an Arbeit (rund 2 s) und endet mit `Limits.Timeout` oder dem `context`. Zur Rechenzeit zählt sie nicht.
 
 ### 7.3 Weitere Limits
 

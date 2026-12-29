@@ -1,9 +1,11 @@
 package gpy
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"io/fs"
+	"runtime/debug"
 	"slices"
 	"sync"
 )
@@ -31,7 +33,11 @@ const maxSources = 4 << 20
 // depends on is in the key, except for the modules: they are always the same
 // for one sources. A script with variables of an earlier one is not
 // remembered, as their types are part of the check.
-func (s *sources) compile(m *runMsg, modules fs.FS, host *Host, inputs []string) (*Program, []Diagnostic, error) {
+//
+// It gives up when ctx ends. A bug in the checker or compiler ends only this
+// script, also in the process of the application.
+func (s *sources) compile(ctx context.Context, m *runMsg, modules fs.FS, host *Host, inputs []string) (prog *Program, warnings []Diagnostic, err error) {
+	defer contain(&err)
 	slices.Sort(inputs)
 	sigs := host.signatures()
 	slices.Sort(sigs)
@@ -46,9 +52,8 @@ func (s *sources) compile(m *runMsg, modules fs.FS, host *Host, inputs []string)
 		}
 	}
 	x := &source{}
-	var err error
 	if m.check {
-		if x.warnings, err = checkFirst(m.name, m.src, CheckOptions{Modules: modules, Host: host, Inputs: inputs, Vars: m.vars}); err != nil {
+		if x.warnings, err = checkFirst(ctx, m.name, m.src, CheckOptions{Modules: modules, Host: host, Inputs: inputs, Vars: m.vars}); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -73,6 +78,13 @@ func (s *sources) compile(m *runMsg, modules fs.FS, host *Host, inputs []string)
 		}
 	}
 	return x.prog, slices.Clone(x.warnings), nil
+}
+
+// contain turns a panic into an *InternalError.
+func contain(err *error) {
+	if p := recover(); p != nil {
+		*err = &InternalError{Panic: p, Stack: debug.Stack()}
+	}
 }
 
 // signatures lists the host functions as the workers get them.

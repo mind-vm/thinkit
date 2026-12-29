@@ -308,16 +308,19 @@ func (vm *VM) extend(s *shape, n string) *shape {
 		return t
 	}
 	t := &shape{names: append(s.names[:len(s.names):len(s.names)], n)}
-	vm.charge(int64(80 + 16*len(t.names)))
-	vm.shapeMem += int64(80 + 16*len(t.names))
+	size := int64(120 + 16*len(t.names) + len(n))
+	if s.next == nil {
+		size += mapSize(1)
+	}
 	if len(t.names) > 8 {
 		t.idx = make(map[string]int, len(t.names))
 		for i, x := range t.names {
 			t.idx[x] = i
 		}
-		vm.charge(int64(40 * len(t.names)))
-		vm.shapeMem += int64(40 * len(t.names))
+		size += mapSize(len(t.names))
 	}
+	vm.charge(size)
+	vm.shapeMem += size
 	if s.next == nil {
 		s.next = map[string]*shape{}
 	}
@@ -434,6 +437,7 @@ func (vm *VM) lookup(c *Class, n string) (Value, bool) {
 	}
 	v, ok := c.find(n)
 	if len(c.cache) < 128 {
+		vm.charge(int64(64 + len(n)))
 		c.cache[n] = v
 	}
 	return v, ok
@@ -508,11 +512,15 @@ func (vm *VM) bytes(b []byte) Value {
 	return obj(&Bytes{b: b})
 }
 
+// bigSize is what a number holds. A small result keeps the memory of the large
+// numbers it was computed from, so its length says nothing.
+func bigSize(b *big.Int) int64 { return int64(8 * cap(b.Bits())) }
+
 func (vm *VM) bigInt(b *big.Int) Value {
 	if b.IsInt64() {
 		return Int(b.Int64())
 	}
-	vm.charge(int64(112 + b.BitLen()/8))
+	vm.charge(112 + bigSize(b))
 	return obj(&BigInt{i: b})
 }
 
