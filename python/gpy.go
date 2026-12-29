@@ -311,6 +311,7 @@ type Result struct {
 	Output    string
 	Truncated bool // output exceeded Limits.Output
 	Usage     Usage
+	Wait      time.Duration // in a Pool: in the queue and for a process
 	// HostCalls are the calls of host functions. Their arguments are kept up
 	// to a total of Limits.Exchange, see HostCall.ArgsLeft.
 	HostCalls []HostCall

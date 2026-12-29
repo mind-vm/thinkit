@@ -57,6 +57,7 @@ type Usage struct {
 	ExecTime    time.Duration
 	HostTime    time.Duration
 	CPUTime     time.Duration // only measured in worker processes
+	CheckTime   time.Duration // reading, checking and compiling the source; only in a Pool
 	PeakMemory  int64         // highest estimate of live bytes seen
 	LiveMemory  int64         // estimate at the last trace
 	Allocated   int64         // total bytes allocated by the script

@@ -139,7 +139,7 @@ func TestSharedLimitsConcernOne(t *testing.T) {
 
 // evilShared is a shared process that does what the script says.
 func evilShared() {
-	wire.WriteFrame(os.Stdout, 'H', 101, false)
+	wire.WriteFrame(os.Stdout, 'H', 102, false)
 	r := bufio.NewReader(os.Stdin)
 	for {
 		kind, body, err := wire.ReadFrame(r, func() int64 { return 1 << 30 })
@@ -155,7 +155,7 @@ func evilShared() {
 		}
 		f, _ := wire.Fields(body, 16, true)
 		done := func(id uint64) {
-			wire.WriteTagged(os.Stdout, id, 'D', "done", nil, []any{1, time.Second, time.Second, time.Second, 1, 1, 1, 1, 1}, "", false, []any{}, []any{}, []byte{}, []byte{})
+			wire.WriteTagged(os.Stdout, id, 'D', "done", nil, []any{1, time.Second, time.Second, time.Second, 1, 1, 1, 1, 1, time.Second}, "", false, []any{}, []any{}, []byte{}, []byte{})
 		}
 		switch f[3] {
 		case "ok":

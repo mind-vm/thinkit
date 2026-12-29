@@ -327,7 +327,7 @@ func evilWorker(mode string) {
 		send('H', 99, false)
 		time.Sleep(time.Minute)
 	}
-	send('H', 4, false)
+	send('H', 5, false)
 	r := bufio.NewReader(os.Stdin)
 	for {
 		kind, _, err := wire.ReadFrame(r, func() int64 { return 1 << 30 })
@@ -337,7 +337,7 @@ func evilWorker(mode string) {
 		if kind != 'R' {
 			continue
 		}
-		usage := []any{1, time.Second, time.Second, time.Second, 1, 1, 1, 1, 1}
+		usage := []any{1, time.Second, time.Second, time.Second, 1, 1, 1, 1, 1, time.Second}
 		switch mode {
 		case "panic":
 			panic("interpreter bug")
@@ -994,4 +994,16 @@ deep(50)
 			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 		}
 	})
+}
+
+func TestPoolTimes(t *testing.T) {
+	for name, cfg := range map[string]gpy.PoolConfig{"in process": {Isolation: gpy.InProcess}, "shared": {Isolation: gpy.InProcess, Processes: 1}, "worker": {}} {
+		p := newPool(t, cfg)
+		for _, src := range []string{"x = 1", "x = undefined_name"} {
+			res, err := p.Run(bg, gpy.Job{Source: src, Check: true})
+			if (err != nil) != strings.Contains(src, "undefined") || res.Usage.CheckTime <= 0 || res.Wait <= 0 {
+				t.Errorf("%s, %s: %v, check %v, wait %v", name, src, err, res.Usage.CheckTime, res.Wait)
+			}
+		}
+	}
 }

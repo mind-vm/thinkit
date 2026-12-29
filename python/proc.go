@@ -477,7 +477,7 @@ func parseDone(body []byte, res *Result) (names []string, err error) {
 	}
 	u := f[2].([]any)
 	res.Usage = Usage{Steps: max(0, u[0].(int64)), ExecTime: u[1].(time.Duration), HostTime: u[2].(time.Duration), CPUTime: u[3].(time.Duration),
-		PeakMemory: u[4].(int64), LiveMemory: u[5].(int64), Allocated: u[6].(int64), Traces: int(u[7].(int64)), OutputBytes: int(u[8].(int64))}
+		PeakMemory: u[4].(int64), LiveMemory: u[5].(int64), Allocated: u[6].(int64), Traces: int(u[7].(int64)), OutputBytes: int(u[8].(int64)), CheckTime: u[9].(time.Duration)}
 	for _, n := range f[5].([]any) {
 		names = append(names, n.(string))
 	}

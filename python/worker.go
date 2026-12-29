@@ -44,8 +44,8 @@ const (
 const (
 	workerEnv     = "GPY_WORKER"
 	sharedEnv     = "GPY_SHARED" // the process runs several scripts at the same time
-	workerVersion = 4
-	sharedVersion = 101
+	workerVersion = 5
+	sharedVersion = 102
 	exitMemory    = 86 // the worker's own memory watchdog
 	exitDeadline  = 87 // the run took much longer than allowed
 	exitOverdue   = 88 // a single operation did not end after ExecTime
@@ -314,7 +314,7 @@ func (w *worker) job(j workerJob) error {
 		return err
 	}
 	u := res.Usage
-	usage := []any{u.Steps, u.ExecTime, u.HostTime, u.CPUTime, u.PeakMemory, u.LiveMemory, u.Allocated, u.Traces, u.OutputBytes}
+	usage := []any{u.Steps, u.ExecTime, u.HostTime, u.CPUTime, u.PeakMemory, u.LiveMemory, u.Allocated, u.Traces, u.OutputBytes, u.CheckTime}
 	done := func(v any, err error) error {
 		return w.send(msgDone, v, encodeError(err), usage, out.String(), res.Truncated, names, encodeDiagnostics(res.Warnings), res.Vars, encodeCounts(res.Counts))
 	}
@@ -448,6 +448,7 @@ func (w *worker) execute(ctx context.Context, m *runMsg, stdout func(string)) (r
 	}
 	p := w.programs[m.hash]
 	var warnings []Diagnostic
+	var check time.Duration
 	switch {
 	case p != nil:
 	case len(m.program) > 0:
@@ -462,12 +463,17 @@ func (w *worker) execute(ctx context.Context, m *runMsg, stdout func(string)) (r
 	case m.hash != "":
 		return res, nil, errProgram
 	default:
-		if p, warnings, err = w.sources.compile(ctx, m, w.modules, host, slices.Collect(maps.Keys(inputs))); err != nil {
+		start := time.Now()
+		p, warnings, err = w.sources.compile(ctx, m, w.modules, host, slices.Collect(maps.Keys(inputs)))
+		check = time.Since(start)
+		if err != nil {
+			res.Usage.CheckTime = check
 			return res, nil, err
 		}
 	}
 	res, err = p.Run(ctx, RunOptions{Limits: m.limits, Inputs: inputs, Host: host, Stdout: stdout, Now: now, Seed: seed, Sleep: m.sleep, Keep: m.keep, Vars: m.vars, overdue: w.overdue, grace: overdueGrace})
 	res.Warnings = warnings
+	res.Usage.CheckTime = check
 	return res, nil, err
 }
 

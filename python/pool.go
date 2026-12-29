@@ -474,6 +474,7 @@ func (p *Pool) Run(ctx context.Context, job Job) (*Result, error) {
 	info := RunInfo{Tenant: job.Tenant}
 	if err != nil {
 		info.Wait, info.Err = time.Since(start), err
+		res.Wait = info.Wait
 		p.report(info)
 		return res, err
 	}
@@ -487,11 +488,13 @@ func (p *Pool) Run(ctx context.Context, job Job) (*Result, error) {
 		// Limits.Timeout covers the check, too.
 		ctx, cancel := opt.Limits.timeout(ctx)
 		defer cancel()
-		if prog, warnings, err = p.compile(ctx, &job); err == nil {
-			begin = time.Now()
+		prog, warnings, err = p.compile(ctx, &job)
+		check := time.Since(begin)
+		if err == nil {
 			res, err = prog.Run(ctx, *opt)
 			res.Warnings = warnings
 		}
+		res.Usage.CheckTime = check
 	} else {
 		m := newRunMsg(opt)
 		m.name, m.src, m.check, m.count = job.Name, job.Source, job.Check, job.Count
@@ -532,6 +535,7 @@ func (p *Pool) Run(ctx context.Context, job Job) (*Result, error) {
 		err = &WorkerError{Reason: "no process accepted the script"}
 	}
 	info.Wait, info.Usage, info.Err = begin.Sub(start), res.Usage, err
+	res.Wait = info.Wait
 	p.finish(t, info, opt.Limits, started)
 	return res, err
 }
