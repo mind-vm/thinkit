@@ -1,7 +1,7 @@
 package vm
 
 import (
-	"github.com/mind-vm/gpy/internal/syntax"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 // Special methods of builtin types, for explicit calls such as x.__len__().

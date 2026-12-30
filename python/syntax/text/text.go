@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mind-vm/gpy/internal/syntax"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 // Words are the words of a diagram in one language.

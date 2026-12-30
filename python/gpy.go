@@ -18,8 +18,8 @@ import (
 	"time"
 
 	"github.com/mind-vm/gpy/internal/compile"
-	"github.com/mind-vm/gpy/internal/syntax"
 	"github.com/mind-vm/gpy/internal/vm"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 // Limits bounds a run. Zero fields take the value of DefaultLimits; use

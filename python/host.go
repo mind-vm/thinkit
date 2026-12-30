@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/mind-vm/gpy/internal/syntax"
 	"github.com/mind-vm/gpy/internal/vm"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 // Host is a set of functions an application offers to scripts. Host

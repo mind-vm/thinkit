@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/mind-vm/gpy/internal/syntax"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 func TestCorpus(t *testing.T) {

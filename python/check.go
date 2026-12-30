@@ -8,8 +8,8 @@ import (
 
 	"github.com/mind-vm/gpy/internal/check"
 	"github.com/mind-vm/gpy/internal/compile"
-	"github.com/mind-vm/gpy/internal/syntax"
 	"github.com/mind-vm/gpy/internal/vm"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 // Diagnostic is one finding of Check. Error marks problems that would most

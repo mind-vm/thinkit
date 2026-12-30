@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/mind-vm/gpy/internal/compile"
-	"github.com/mind-vm/gpy/internal/syntax"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 // Program is a linked program. It is immutable and safe for concurrent use.

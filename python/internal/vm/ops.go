@@ -7,7 +7,7 @@ import (
 	"math/bits"
 	"strings"
 
-	"github.com/mind-vm/gpy/internal/syntax"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 const (

@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mind-vm/gpy/internal/syntax"
 	"github.com/mind-vm/gpy/internal/vm"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 // Diagnostic is one finding.

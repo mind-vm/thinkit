@@ -1,4 +1,12 @@
 // Package syntax contains the lexer, AST and parser for the Python subset.
+//
+// It is public for tools that read scripts without running them: checks,
+// diagrams, editors. Parse returns the tree, Walk and WalkExpr go through it,
+// and ParseEnds also tells where its parts end. Package text writes expressions
+// back as Python or in plain words.
+//
+// The tree follows the language: a new construct adds a node type, so a type
+// switch over nodes needs a default. Treat a tree as read-only.
 package syntax
 
 import "fmt"

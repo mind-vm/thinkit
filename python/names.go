@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/mind-vm/gpy/internal/compile"
-	"github.com/mind-vm/gpy/internal/syntax"
 	"github.com/mind-vm/gpy/internal/vm"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 // ScriptNames describes how a script depends on others, see Names.

@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mind-vm/gpy/internal/syntax"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 // ---- enum ----

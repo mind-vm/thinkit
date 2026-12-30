@@ -252,7 +252,8 @@ GPY_CORPUS=/tmp/monty/crates/monty/test_cases go test -run Corpus -v .
 |---|---|
 | `gpy` | öffentliche API |
 | `cmd/gpy` | Kommandozeile |
-| `internal/syntax` | Lexer, Parser, AST |
+| `syntax` | Lexer, Parser, AST; öffentlich für Werkzeuge, die Skripte lesen, ohne sie auszuführen |
+| `syntax/text` | schreibt Ausdrücke als Python oder in Worten, für Diagramme |
 | `internal/compile` | Scope-Analyse, Compiler, Bytecode, `.gpyc` |
 | `internal/vm` | VM, Limits, Speicher-Tracer, eingebaute Typen und Module |
 | `internal/check` | Lint und Typprüfung |

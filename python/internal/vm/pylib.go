@@ -16,7 +16,7 @@ import (
 	"sync"
 
 	"github.com/mind-vm/gpy/internal/compile"
-	"github.com/mind-vm/gpy/internal/syntax"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 // Standard modules written in Python. They are compiled once per process.

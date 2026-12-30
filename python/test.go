@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/gpy/internal/syntax"
+	"github.com/mind-vm/gpy/syntax"
 )
 
 // TestResult is the outcome of one test function.

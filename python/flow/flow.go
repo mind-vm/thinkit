@@ -17,8 +17,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/mind-vm/gpy/internal/syntax"
-	txt "github.com/mind-vm/gpy/internal/text"
+	"github.com/mind-vm/gpy/syntax"
+	txt "github.com/mind-vm/gpy/syntax/text"
 )
 
 // Words are the words of a diagram in one language.
