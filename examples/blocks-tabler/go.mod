@@ -10,7 +10,7 @@ require (
 	github.com/a-h/templ v0.3.1100
 	github.com/google/uuid v1.6.0
 	github.com/mind-vm/tabler-templ v0.26.0
-	github.com/mind-vm/thinkit v0.1.0
+	github.com/mind-vm/thinkit v0.1.1
 	github.com/yuin/goldmark v1.8.7
 )
 

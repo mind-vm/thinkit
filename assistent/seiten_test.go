@@ -39,3 +39,47 @@ func TestQuote(t *testing.T) {
 		t.Error(v, err)
 	}
 }
+
+func TestKaputteVerweise(t *testing.T) {
+	b := &belege{seiten: seitenAus([]Angebot{{Auftrag: "[text](/umsaetze?q=<search>), Hilfe: https://hilfe.firma.de/a"}}), gefragt: "Was steht auf https://kunde.de/x?"}
+	b.text.WriteString(`[{"name":"Lohmar","url":"https://lohmar.de/r/1","mail":"info@lohmar.de"}]`)
+	for text, will := range map[string]string{
+		"[Zahlungen ansehen](https://example.invalid)":                                                                "Zahlungen ansehen",
+		"[a](https://erfunden.de/seite) und [b](/umsaetze?q=Lohmar)":                                                  "a und [b](/umsaetze?q=Lohmar)",
+		"für [Versand und Fracht](%2Fumsaetze%3Fq%3DLohmar) gezahlt":                                                  "für Versand und Fracht gezahlt",
+		"hier: [Kosten 2026]([zahlungen](/umsaetze?q=Lohmar)).":                                                       "hier: [Kosten 2026](/umsaetze?q=Lohmar).",
+		"[[alle](/umsaetze?q=Lohmar)]([alle](/umsaetze?q=Lohmar)).":                                                   "[alle](/umsaetze?q=Lohmar).",
+		"[alle](umsaetze?q=Lohmar), [x](), [y](#)":                                                                    "alle, x, y",
+		"Liste:\n\n[Verträge mit Ende bis 31.12.2027]\n\nDas war es.":                                                 "Liste:\n\nVerträge mit Ende bis 31.12.2027\n\nDas war es.",
+		"![Bild](https://example.com/b.png)":                                                                          "",
+		"[r](https://lohmar.de/r/1) [h](https://hilfe.firma.de/a) [k](https://kunde.de/x) [m](mailto:info@lohmar.de)": "",
+		"Nummer [4711] und [a] (siehe oben)":                                                                          "",
+		"`[x](https://example.invalid)`":                                                                              "",
+		"[c](</umsaetze?q=Lohmar>)":                                                                                   "",
+		"[{\"label\": \"Summe\"}]":                                                                                    "",
+		"['A-1', 'A-2']":                                                                                              "",
+		"[12, 14, 15]":                                                                                                "",
+		"[b](/umsaetze?q=Lohmar)":                                                                                     "",
+	} {
+		if will == "" && !strings.HasPrefix(text, "!") {
+			will = text
+		}
+		if ist := b.ohneTote(text); ist != will {
+			t.Errorf("%s:\n %q, will\n %q", text, ist, will)
+		}
+		if da := len(b.kaputte(ohneCode(text), false)) > 0; da != (will != text) {
+			t.Errorf("%s: zurückgewiesen %v", text, da)
+		}
+	}
+	if ist := string(b.bereinigt([]byte(`{"rows":[["[Entwurf]","[x](https://example.invalid)"]]}`))); ist != `{"rows":[["[Entwurf]","x"]]}` {
+		t.Error(ist)
+	}
+	// Später im Gespräch kann eine Adresse von vorhin sein, example.invalid nie.
+	b.unvollstaendig = true
+	if l := b.kaputte("[a](https://frueher.de/x) [b](https://example.invalid) [c](https://www.example.com/x)", false); len(l) != 2 {
+		t.Error(l)
+	}
+	if l := (&belege{}).kaputte("[a](https://example.invalid)", false); l != nil { // im Web prüft das verweis
+		t.Error(l)
+	}
+}

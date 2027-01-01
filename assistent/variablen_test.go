@@ -31,7 +31,11 @@ func TestEinsatz(t *testing.T) {
 		"```{summe}``` und {summe}":                       "```{summe}``` und 7",
 		"Der Verlauf: {chart}\n{Tabelle_1}":               "Der Verlauf: \n",
 		"{o['weg']}":                                      "(fehlt)",
-		"offen {o['a'":                                    "offen {o['a'",
+		"offen {o['a'":                                    "offen (fehlt)",
+		"Zweck „{o['a}“, auf dem Konto\n{summe}":          "Zweck „(fehlt)“, auf dem Konto\n7",
+		"am {o['a']['tag'][-8:] war es\n{summe}":          "am (fehlt) war es\n7",
+		"{zahl(o['a'], 2, '€' im Jahr, {summe} Posten\n":  "(fehlt)7 Posten\n",
+		"Menge {a, b und {Name (kurz)\n":                  "Menge {a, b und {Name (kurz)\n",
 	} {
 		// Am Stück und Zeichen für Zeichen muss dasselbe herauskommen.
 		v := probeVariablen(werte)

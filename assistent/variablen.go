@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/mind-vm/thinkit/python/adapters/thinkit"
 	"github.com/mind-vm/thinkit/sandbox"
@@ -58,6 +59,8 @@ var (
 	// RE 2026-10 ist eine Nummer und kein Monat.
 	nummerDavor = regexp.MustCompile(`(?:(?i:\b(?:RE|Nr|Nummer|Rechnung|Vertrag|Beleg|Auftrag|Angebot|Zweck)\b[.:]?)|[A-Z]{2,}|\d)\s*$`)
 	rechnetMit  = regexp.MustCompile(`[\[(]`)
+	// halbAuf ist der Anfang eines Ausdrucks mit Zugriff oder Aufruf: {t['zweck
+	halbAuf = regexp.MustCompile(`^\{[\s(]*[A-Za-z_]\w*(?:\.\w+)*[\[(]`)
 )
 
 // gemeint sagt, ob in den Klammern ein Ausdruck steht und nicht etwa eine Vorlage mit {name}.
@@ -304,6 +307,30 @@ func klammer(s string) int {
 	return 0
 }
 
+// halb sagt, wie weit ein Ausdruck reicht, dem eine Klammer oder ein Anführungszeichen fehlt, wie {t['zweck}. 0: Es ist keiner.
+func halb(s string) int {
+	i := len(halbAuf.FindString(s))
+	if i == 0 {
+		return 0
+	}
+	tief := strings.Count(s[1:i], "(") + strings.Count(s[1:i], "[")
+	for j, c := range s[i:] {
+		switch {
+		case c == '}':
+			return i + j + 1
+		case j > 80 || strings.ContainsRune("\n“”„{", c):
+			return i + j
+		case c == '(' || c == '[':
+			tief++
+		case c == ')' || c == ']':
+			tief--
+		case tief <= 0 && c != '.' && c != '_' && !unicode.IsLetter(c):
+			return i + j
+		}
+	}
+	return len(s)
+}
+
 // dazu nimmt mehr Text an und gibt zurück, was davon feststeht. ende: Es kommt nichts mehr.
 func (e *einsatz) dazu(s string, ende bool) string {
 	e.rest += s
@@ -374,6 +401,17 @@ func (e *einsatz) dazu(s string, ende bool) string {
 					out.WriteString(e.rest[:n])
 				}
 				e.rest = e.rest[n:]
+				continue
+			}
+			if h := halb(e.rest); n <= 0 && h > 0 && e.v.sb != nil {
+				e.offen = append(e.offen, e.rest[:h]+" (a bracket, a quote or the closing brace is missing)")
+				if w := e.statt; w == "" {
+					out.WriteString(e.rest[:h])
+				} else {
+					out.WriteString(w)
+				}
+				e.nackt.WriteString(" ")
+				e.rest = e.rest[h:]
 				continue
 			}
 			if n <= 0 || !e.v.gemeint(e.rest[1:n-1]) {
