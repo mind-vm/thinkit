@@ -55,6 +55,10 @@ var pack = sandbox.Pack{Name: "orders", Description: "orders of the person", Fun
 	},
 }}}
 
+// persona is your part of the system prompt. Without the first sentence a
+// model likes to answer with the bare value it computed.
+const persona = "Answer a person: pass answer() one or two full sentences, never a bare number, list or dict. Amounts are in euros."
+
 func main() {
 	python.WorkerMain() // the pool starts this program again for its workers
 	if len(os.Args) < 2 {
@@ -84,10 +88,12 @@ func ask(ctx context.Context, client llm.Client, question string, log io.Writer)
 	if err != nil {
 		return "", err
 	}
+	sessions := agentloopmem.NewSessionStore(nil)
+	sessions.Put(agentloop.Session{ID: "example", SystemPrompt: persona})
 	loop := agentloop.New(agentloop.Config{
 		LLM:      client,
 		Language: language,
-		Sessions: agentloopmem.NewSessionStore(nil),
+		Sessions: sessions,
 		Steps:    agentloopmem.NewStepStore(),
 		// Only this pack. agentloop.DefaultCapabilities has fetch and http,
 		// with which a text the model reads could send data away.
