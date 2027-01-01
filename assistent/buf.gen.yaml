@@ -1,0 +1,13 @@
+version: v2
+clean: true
+plugins:
+  - local: protoc-gen-go
+    out: gen
+    opt: paths=source_relative
+  - local: protoc-gen-connect-go
+    out: gen
+    opt: paths=source_relative
+  # aus dem Beispiel, dort einmal: pnpm install
+  - local: ../examples/assistent-app/web/node_modules/.bin/protoc-gen-es
+    out: web/gen
+    opt: target=js+dts
