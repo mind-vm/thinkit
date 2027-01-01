@@ -60,7 +60,12 @@ func TestSkriptPool(t *testing.T) {
 		if _, err := p.Run(t.Context(), python.Job{Source: "ausfall()\nwhile True: pass", RunOptions: python.RunOptions{Host: h}}); !errors.As(err, &w) {
 			t.Fatalf("Ausfall: %v", err)
 		}
-		if res, err := p.Run(t.Context(), python.Job{Source: "2 + 2"}); err != nil || res.Value != int64(4) {
+		// Auch der zweite Prozess ist weg. Hat der Pool das noch nicht gemerkt, scheitert noch ein Skript.
+		res, err := p.Run(t.Context(), python.Job{Source: "2 + 2"})
+		if errors.As(err, &w) {
+			res, err = p.Run(t.Context(), python.Job{Source: "2 + 2"})
+		}
+		if err != nil || res.Value != int64(4) {
 			t.Fatalf("danach: %v %v", res.Value, err)
 		}
 	}

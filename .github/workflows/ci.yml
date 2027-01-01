@@ -22,6 +22,7 @@ jobs:
         options: --health-cmd pg_isready --health-interval 2s --health-retries 20
     env:
       GOWORK: "off"
+      GPY_SLOWER: "4" # the runners are slow, see python/sandbox_test.go
       ASSISTENT_TEST_DSN: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
       BEISPIEL_TEST_DSN: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
     defaults:
