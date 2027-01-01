@@ -454,7 +454,7 @@ Three things will catch you:
   `require` on this module must name a release that contains everything
   `ext/mcp` uses (`ext.MCPPack`, `cmd/agentloop/cli`). It has no `replace`,
   because a `replace` makes `go install .../ext/mcp/cmd/agentloop@vX` fail;
-  `ext/mcp/go.work` (`use . ../..`) builds it against this repository's core
+  `ext/mcp/go.work` (with the `replace`) builds it against this repository's core
   for local work and CI instead, and `go install ...@version` ignores it. When
   `ext/mcp` needs core code that is not released yet, cut a core release
   first, raise the `require`, then tag `ext/mcp/vX.Y.Z` after that PR.

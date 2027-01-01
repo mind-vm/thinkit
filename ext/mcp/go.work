@@ -2,7 +2,7 @@
 // strukturierte Ergebnisse anders liefert.
 go 1.26.5
 
-use (
-	.
-	../..
-)
+use .
+
+// The core of this repository, without downloading the version go.mod names.
+replace github.com/mind-vm/thinkit => ../..
