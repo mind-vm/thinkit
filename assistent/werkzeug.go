@@ -40,7 +40,7 @@ func bisAufruf(on func(string)) func(string) {
 		}
 		rest += s
 		n := len(rest)
-		for _, marke := range []string{auf, skript, hinweis} {
+		for _, marke := range []string{auf, skript, hinweis, `[{'type': 'text'`, `[{"type": "text"`} {
 			if i := strings.Index(rest, marke); i >= 0 {
 				n, still = min(n, i), true
 				continue
@@ -85,8 +85,24 @@ func ohneHinweise(text string) string {
 	return strings.TrimSpace(b.String() + text[ende:])
 }
 
+// Manchmal schreibt das Modell statt des Textes die Nachricht, in der er steckt: [{'type': 'text', 'text': '…'}]. Die
+// Zeichen darin sind maskiert wie in Python, aber nicht immer, deshalb liest sie kein JSON.
+var (
+	huelle     = regexp.MustCompile(`^\s*\[\{\s*['"]type['"]:\s*['"]text['"],\s*['"]text['"]:\s*['"]`)
+	huelleEnde = regexp.MustCompile(`['"]\s*\}\s*\]?\s*$`)
+	maskiert   = strings.NewReplacer(`\\`, `\`, `\n`, "\n", `\t`, "\t", `\'`, "'", `\"`, `"`)
+)
+
+func ohneHuelle(text string) string {
+	i := huelle.FindStringIndex(text)
+	if i == nil {
+		return text
+	}
+	return maskiert.Replace(huelleEnde.ReplaceAllString(text[i[1]:], ""))
+}
+
 func auspacken(text string) string {
-	text = ohneHinweise(text)
+	text = ohneHinweise(ohneHuelle(text))
 	// Manchmal endet das Nachdenken erst in der Antwort, direkt vor dem Skript.
 	kopf, _, _ := strings.Cut(text, "```")
 	if i := strings.LastIndex(kopf, "</think>"); i >= 0 {
