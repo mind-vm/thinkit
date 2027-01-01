@@ -15,8 +15,9 @@ import (
 // seiten sind die Verweise in Apps, die eine Antwort enthalten darf. Jede App beschreibt ihre im Auftrag, etwa
 // [<title>](/ablage/d/<id>). Ein Modell erfindet sonst gern weitere, die nirgends hinführen.
 type seiten struct {
-	apps   []string
-	formen []string
+	apps    []string
+	formen  []string
+	auftrag string // im Wortlaut
 }
 
 var intern = regexp.MustCompile(`\]\((/[^)\s]*)`)
@@ -25,6 +26,7 @@ func seitenAus(angebote []Angebot) *seiten {
 	s := &seiten{}
 	for _, a := range angebote {
 		s.apps = append(s.apps, a.App.ID)
+		s.auftrag += a.Auftrag + "\n"
 		for _, m := range intern.FindAllStringSubmatch(a.Auftrag, -1) {
 			if !slices.Contains(s.formen, m[1]) {
 				s.formen = append(s.formen, m[1])
@@ -273,15 +275,80 @@ var (
 
 var nurKennung = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
+var (
+	verweisIn = regexp.MustCompile(`!?\[([^\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))*)(?:\s+"[^"\n]*")?\)`)
+	// [Umsätze]([alle](/umsaetze)): ein Verweis als Ziel eines anderen. Manchmal ist auch der Text schon einer.
+	doppelt = regexp.MustCompile(`\[(?:\[([^\]\n]*)\]\([^()\s]*\)|([^\]\n]*))\]\(\[[^\]\n]*\]\(([^()\s]*)\)\)?`)
+	// [Verträge bis 31.12.2027] allein auf einer Zeile: Das Ziel fehlt. ['A-1', 'A-2'] ist eine Liste.
+	ohneZiel = regexp.MustCompile(`(?m)^[ \t]*\[(\pL[^\]\n{]{3,})\][ \t]*$`)
+	webseite = regexp.MustCompile(`^(?:https?://|mailto:|tel:)[^\s/]`)
+	// erfunden sind Adressen, die es nach RFC 2606 nirgends gibt.
+	erfunden = regexp.MustCompile(`(?i)^https?://(?:[^/:?#]+\.)?(?:example(?:\.\w+)?|invalid|test|localhost)(?:[/:?#]|$)`)
+)
+
+// kaputte nennt Verweise, die keine Seite einer App meinen und trotzdem nirgends hinführen: erfundene Adressen und solche,
+// die falsch geschrieben sind. Die Seiten der Apps prüft tot.
+func (b *belege) kaputte(antwort string, block bool) (out []string) {
+	if b == nil || b.seiten == nil {
+		return nil
+	}
+	dazu := func(s string) {
+		if s = strings.TrimSpace(s); !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	for _, m := range doppelt.FindAllString(antwort, -1) {
+		dazu(m)
+	}
+	if !block { // in einer Tabelle ist [Entwurf] ein Wert
+		for _, m := range ohneZiel.FindAllString(antwort, -1) {
+			dazu(m)
+		}
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, m := range verweisIn.FindAllStringSubmatch(doppelt.ReplaceAllString(antwort, ""), -1) {
+		if ziel := strings.Trim(m[2], "<>"); !strings.HasPrefix(ziel, "/") && !b.steht(ziel) {
+			dazu(m[0])
+		}
+	}
+	return out
+}
+
+// steht sagt, ob eine Adresse im Internet aus den Daten, dem Auftrag oder der Frage kommt. b.mu ist gesperrt.
+func (b *belege) steht(ziel string) bool {
+	if !webseite.MatchString(ziel) {
+		return false
+	}
+	kurz := strings.TrimPrefix(strings.TrimPrefix(ziel, "mailto:"), "tel:") // so steht es in den Daten
+	return slices.ContainsFunc([]string{b.text.String(), b.seiten.auftrag, b.gefragt}, func(s string) bool { return strings.Contains(s, kurz) }) ||
+		b.unvollstaendig && !erfunden.MatchString(ziel) // vielleicht von vorhin
+}
+
+// ohneKaputte lässt von ihnen nur den Text stehen, von Bildern nichts. Steckt ein Verweis in einem anderen, bleibt einer übrig.
+func (b *belege) ohneKaputte(antwort string, block bool) string {
+	for _, x := range b.kaputte(ohneCode(antwort), block) {
+		neu := doppelt.ReplaceAllString(x, "[$1$2]($3)")
+		if strings.HasPrefix(x, "!") { // ![Kosten je Monat](chart): Das Diagramm steht schon da
+			neu = ""
+		} else if neu == x {
+			neu = ohneZiel.ReplaceAllString(verweisIn.ReplaceAllString(x, "$1"), "$1")
+		}
+		antwort = strings.ReplaceAll(antwort, x, neu)
+	}
+	return antwort
+}
+
 // ohneTote lässt von toten Verweisen nur den Text stehen, falls der Hinweis an das Modell nicht geholfen hat.
 func (b *belege) ohneTote(antwort string) string {
+	antwort = b.ohneKaputte(antwort, false)
 	return ohneVerweise(antwort, b.tot(ohneCode(antwort)))
 }
 
 // bereinigt nimmt tote Verweise aus einem Block, denn auch die Zellen einer Tabelle zeigen sie an. Einen Hinweis bekommt
 // das Modell dafür nicht: Der Block ist schon zu sehen.
 func (b *belege) bereinigt(block []byte) []byte {
-	if b == nil || b.seiten == nil || !bytes.Contains(block, []byte("](/")) {
+	if b == nil || b.seiten == nil || !bytes.Contains(block, []byte("](")) {
 		return block
 	}
 	d := json.NewDecoder(bytes.NewReader(block))
@@ -311,7 +378,7 @@ func (b *belege) bereinigt(block []byte) []byte {
 	}
 	durch(v)
 	b.suche(strings.Join(alle, "\n"), true)
-	ersetze = func(s string) string { return ohneVerweise(s, b.suche(s, true)) }
+	ersetze = func(s string) string { s = b.ohneKaputte(s, true); return ohneVerweise(s, b.suche(s, true)) }
 	neu, err := json.Marshal(durch(v))
 	if err != nil {
 		return block

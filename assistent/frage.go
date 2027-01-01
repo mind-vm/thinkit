@@ -148,6 +148,10 @@ func (b *belege) pruefe(_ context.Context, in agentloop.AnswerCheckInput) (strin
 			return "It links to " + strings.Join(tot, ", ") + ", and no such page exists. " + b.seiten.hinweis() +
 				" Give the same answer again with every other link corrected or removed. A figure or a list needs no link.", nil
 		}
+		if l := b.kaputte(ohneCode(in.Answer), false); len(l) > 0 {
+			return "These links in it lead nowhere, their address is made up or not written as one: " + strings.Join(l, ", ") + ". Write a link as [text](/path), the path as it is described and not encoded as a whole. " +
+				b.seiten.hinweis() + " Give the same answer again with these links corrected or removed.", nil
+		}
 		return "", nil
 	}
 	return "It links to " + id + ", which no function returned to you in this task. You have not read it, so you do not know what it says, and this person may not be allowed to see it. " +
