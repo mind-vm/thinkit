@@ -283,7 +283,12 @@ func worte(x any, b *strings.Builder) {
 }
 
 // klammer sucht das Ende eines Ausdrucks, der mit { beginnt. 0: Es kommt noch, -1: Es ist keiner.
-func klammer(s string) int {
+func klammer(s string) int { return paar(s, '{', '}') }
+
+// eckig beginnt ein Ausdruck in der falschen Klammer: [zahl(o['summe'], 2, '€')]. In einem Text steht das sonst nie.
+const eckig = "[zahl("
+
+func paar(s string, auf, zu byte) int {
 	tief, quote := 0, byte(0)
 	for i := range len(s) {
 		c := s[i]
@@ -296,9 +301,9 @@ func klammer(s string) int {
 			}
 		case c == '\'' || c == '"':
 			quote = c
-		case c == '{':
+		case c == auf:
 			tief++
-		case c == '}':
+		case c == zu:
 			if tief--; tief == 0 {
 				return i + 1
 			}
@@ -341,7 +346,7 @@ func (e *einsatz) dazu(s string, ende bool) string {
 		e.rest = e.rest[n:]
 	}
 	for e.rest != "" {
-		i := strings.IndexAny(e.rest, "{`\n")
+		i := strings.IndexAny(e.rest, "{[`\n")
 		if i < 0 {
 			roh(len(e.rest))
 			break
@@ -351,6 +356,28 @@ func (e *einsatz) dazu(s string, ende bool) string {
 		case '\n':
 			e.kurz = false
 			roh(1)
+		case '[':
+			if !ende && len(e.rest) < len(eckig) && strings.HasPrefix(eckig, e.rest) && !e.kurz && !e.block {
+				return out.String()
+			}
+			n := 0
+			if strings.HasPrefix(e.rest, eckig) && !e.kurz && !e.block && e.v.sb != nil {
+				if n = paar(e.rest, '[', ']'); !ende && (n == 0 || n == len(e.rest)) {
+					return out.String() // auch das Zeichen danach zählt
+				}
+			}
+			if n <= 0 {
+				roh(1)
+				continue
+			}
+			// Mit ( dahinter ist es der Text eines Verweises, dann bleiben die Klammern.
+			innen := "{" + e.rest[1:n-1] + "}"
+			if n < len(e.rest) && e.rest[n] == '(' {
+				roh(1)
+				e.rest = innen + e.rest[n-2:]
+			} else {
+				e.rest = innen + e.rest[n:]
+			}
 		case '`':
 			if !ende && len(e.rest) < 3 && strings.Trim(e.rest, "`") == "" {
 				return out.String() // vielleicht ```

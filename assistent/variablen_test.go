@@ -35,6 +35,10 @@ func TestEinsatz(t *testing.T) {
 		"Zweck „{o['a}“, auf dem Konto\n{summe}":          "Zweck „(fehlt)“, auf dem Konto\n7",
 		"am {o['a']['tag'][-8:] war es\n{summe}":          "am (fehlt) war es\n7",
 		"{zahl(o['a'], 2, '€' im Jahr, {summe} Posten\n":  "(fehlt)7 Posten\n",
+		"zusammen [zahl(o['a'], 2, '€')].":                "zusammen 1.234,50 €.",
+		"[zahl(o['a'], 2, '€')](/u?q=x) in {summe}":       "[1.234,50 €](/u?q=x) in 7",
+		"[zahl(o['weg'], 2)] [za] [z](/a) [summe] [":      "(fehlt) [za] [z](/a) [summe] [",
+		"`[zahl(o['a'], 2, '€')]` [zahl(offen":            "`[zahl(o['a'], 2, '€')]` [zahl(offen",
 		"Menge {a, b und {Name (kurz)\n":                  "Menge {a, b und {Name (kurz)\n",
 	} {
 		// Am Stück und Zeichen für Zeichen muss dasselbe herauskommen.

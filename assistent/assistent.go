@@ -525,6 +525,12 @@ func (d *Dienst) fragen(ctx context.Context, wer string, req *v1.AskRequest, mel
 		quellen.eingesetzt(e.werte)
 		var nackt string
 		in.Answer, nackt = text, e.nackt.String()
+		if nurVerweis(in.Answer) {
+			return hinweisVerweis, nil
+		}
+		if alsMarke.MatchString(ohneCode(in.Answer)) {
+			return hinweisRohcode, nil
+		}
 		if hinweis, err := aufrufe(ctx, in); hinweis != "" || err != nil {
 			return hinweis, err
 		}
@@ -574,7 +580,7 @@ func (d *Dienst) fragen(ctx context.Context, wer string, req *v1.AskRequest, mel
 	sprache.zu = true
 	text := res.FinalText
 	text, _ = sprache.einsetzen(context.WithoutCancel(ctx), text, fehltHier)
-	t := &v1.Turn{Question: frage, Answer: quellen.mitVorbehalt(quellen.ohneTote(lesbar(vorMarken(text)))), Blocks: l.bloecke, Calls: l.aufrufe, DurationMs: time.Since(jetzt).Milliseconds()}
+	t := &v1.Turn{Question: frage, Answer: quellen.mitVorbehalt(quellen.ohneTote(lesbar(ohneMarken(vorMarken(text))))), Blocks: l.bloecke, Calls: l.aufrufe, DurationMs: time.Since(jetzt).Milliseconds()}
 	if laufErr != nil {
 		d.Log.WarnContext(ctx, "Frage nicht beantwortet", "err", laufErr, "gespraech", g.Id)
 		t.Error = grund(ctx, laufErr).Error()
