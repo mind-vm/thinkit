@@ -34,7 +34,7 @@ export BEISPIEL_KI_URL=https://... BEISPIEL_KI_SCHLUESSEL=... BEISPIEL_KI_MODELL
 ## Worauf es ankommt
 
 - **Ein Weg zu den Daten.** Oberfläche und Assistent benutzen dieselben Funktionen. Die Person kommt aus der Sitzung, nie aus einem Argument: Was das Modell schreibt, kann sie nicht ändern.
-- **Das Modell ändert nichts.** Es schlägt vor, und die Person drückt den Knopf. Der Knopf ruft die normale Schnittstelle auf, und die prüft die Rechte noch einmal.
+- **Das Modell ändert nichts.** Es schlägt vor, und die Person drückt den Knopf. Der Knopf ruft die normale Schnittstelle auf, und die prüft die Rechte noch einmal. Die Funktion meldet dem Modell, dass noch nichts geändert ist. Ohne diese Rückgabe schreibt es leicht, die Änderung sei erledigt.
 - **Fehler für das Modell** sind `assistent.Fehler`. Alle anderen stehen nur im Log, denn sie können Interna enthalten.
 - **Daten gehen an das Sprachmodell,** soweit ein Skript sie ausgibt. Vor dem Einsatz klären, ob das mit dem Anbieter erlaubt ist.
 - **Der Interpreter** ist noch nicht unabhängig auf Sicherheit geprüft. Mit `GPY_PROZESSE=2` laufen die Skripte in eigenen Prozessen, unter Linux zusätzlich ohne fast alle Systemaufrufe.

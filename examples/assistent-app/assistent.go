@@ -15,7 +15,8 @@ var staende = []string{"offen", "geliefert", "bezahlt"}
 const auftrag = `You are the assistant of a small order book. An order has a customer (kunde), a day (tag), an amount in euros (betrag)
 and a state (stand): offen (not delivered yet), geliefert (delivered, not paid), bezahlt (paid).
 Link orders as [<id>](/auftraege/<id>).
-You cannot change anything. To change a state, call auftraege.vorschlagen(): the person sees a button and decides.`
+You cannot change anything. To change a state, call auftraege.vorschlagen(): the person sees a button and decides.
+After that the order is still unchanged. Say that it changes when they press the button, never that it has been changed.`
 
 // neuerAssistent gibt dem Modell genau diese Funktionen. Jede läuft mit dem Kontext der Person, die fragt.
 func neuerAssistent(ctx context.Context, a Auftraege, m *assistent.Modell, log *slog.Logger) (*assistent.Dienst, error) {
@@ -39,8 +40,8 @@ func neuerAssistent(ctx context.Context, a Auftraege, m *assistent.Modell, log *
 				},
 			},
 			{
-				Name: "auftraege.vorschlagen", Signatur: "def vorschlagen(id: str, stand: str) -> None",
-				Doku: "Shows the person a button that sets the state of an order. Nothing changes before they press it.",
+				Name: "auftraege.vorschlagen", Signatur: "def vorschlagen(id: str, stand: str) -> dict",
+				Doku: "Shows the person a button that sets the state of an order. Nothing changes before they press it. Returns {'geaendert': False, 'stand': the state it still has}.",
 				Aufruf: func(x assistent.Aufruf) (any, error) {
 					id, stand := x.Text(0), x.Text(1)
 					if !slices.Contains(staende, stand) {
@@ -55,7 +56,8 @@ func neuerAssistent(ctx context.Context, a Auftraege, m *assistent.Modell, log *
 						return nil, assistent.Fehler("there is no such order")
 					}
 					x.Zeige("vorschlag", map[string]any{"id": id, "kunde": l[i].Kunde, "bisher": l[i].Stand, "stand": stand})
-					return nil, nil
+					// Ohne Rückgabe hält das Modell die Änderung für erledigt und schreibt das auch so.
+					return map[string]any{"geaendert": false, "stand": l[i].Stand}, nil
 				},
 			},
 		},

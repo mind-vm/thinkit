@@ -120,6 +120,7 @@ func TestRechte(t *testing.T) {
 		{"Stand", anna, `answer(str([o["id"] for o in auftraege.suchen(stand="geliefert")]))`, "['A-3']"},
 		{"falscher Stand", anna, "try:\n    auftraege.suchen(stand='weg')\nexcept Exception as e:\n    answer(str(e))", "is unknown"},
 		{"fremder Vorschlag", ben, "try:\n    auftraege.vorschlagen('A-4', 'bezahlt')\nexcept Exception as e:\n    answer(str(e))", "no such order"},
+		{"Vorschlag ändert nichts", anna, `answer(str(auftraege.vorschlagen("A-4", "geliefert")))`, "{'geaendert': False, 'stand': 'offen'}"},
 	} {
 		m.Spiele(f.skript)
 		x, err := a.frage(f.c, "?")
