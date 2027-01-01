@@ -49,6 +49,7 @@ res, err := prog.Run(ctx, python.RunOptions{
 - Den Mandanten legt die Anwendung in den `context`. Er darf nie aus einem Argument des Skripts kommen.
 - Ein `Program` ist unveränderlich und darf gleichzeitig in vielen Goroutinen laufen. Jeder Lauf bekommt eine neue Sandbox.
 - `res` ist auch bei Fehlern gefüllt. So ist sichtbar, welche Host-Funktionen schon gelaufen sind.
+- **`Timeout` knapp setzen**, wenn fremde Skripte laufen. `ExecTime` und `Steps` zählen erst ab der Ausführung. Prüfen und Übersetzen begrenzt nur `Timeout`, ohne Angabe eine Minute. Ein bösartiges Skript kam dort auf rund 3 Sekunden Rechenzeit. Auch Aufrufe der Anwendung zählen zum `Timeout`.
 - Fehlertexte von Host-Funktionen sieht das Skript. Sie dürfen keine internen Details enthalten.
 - `.gpyc`-Dateien nur laden, wenn sie selbst erzeugt wurden. Die Prüfsumme schützt nicht vor Manipulation.
 

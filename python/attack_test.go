@@ -86,7 +86,7 @@ func attack(t *testing.T, p *python.Pool, src string) {
 	start := time.Now()
 	_, err := p.Run(context.Background(), python.Job{Name: "a.py", Source: src, Check: true, RunOptions: python.RunOptions{Host: h,
 		Limits: python.Limits{Memory: attackMemory, ExecTime: slower * 400 * time.Millisecond, Steps: python.Unlimited, Timeout: slower * 20 * time.Second}}})
-	if d := time.Since(start); d > slower*15*time.Second {
+	if d := time.Since(start); d > slower*15*time.Second && !raceEnabled { // the race detector makes it four times slower
 		t.Errorf("took %v", d)
 	}
 	var ie *python.InternalError
