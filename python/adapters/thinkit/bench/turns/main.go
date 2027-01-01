@@ -20,7 +20,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 // ops are the functions that reach out of a script, by what they are for.

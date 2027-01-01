@@ -1,6 +1,6 @@
 //go:build !unix
 
-package gpy
+package python
 
 import "time"
 

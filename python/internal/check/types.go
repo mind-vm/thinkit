@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mind-vm/gpy/internal/vm"
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/internal/vm"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 type kind uint8

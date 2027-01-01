@@ -1,5 +1,5 @@
 //go:build !race
 
-package gpy_test
+package python_test
 
 const raceEnabled = false

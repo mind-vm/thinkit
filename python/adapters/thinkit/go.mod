@@ -1,11 +1,11 @@
-module github.com/mind-vm/gpy/adapters/thinkit
+module github.com/mind-vm/thinkit/python/adapters/thinkit
 
 go 1.27
 
 require (
 	github.com/mind-vm/goja v0.0.0-20261225082531-4cd37de490d8
-	github.com/mind-vm/gpy v0.0.0
 	github.com/mind-vm/thinkit v0.0.0
+	github.com/mind-vm/thinkit/python v0.0.0
 	go.opentelemetry.io/otel v1.45.0
 	go.opentelemetry.io/otel/sdk v1.45.0
 	go.opentelemetry.io/otel/trace v1.45.0
@@ -35,6 +35,6 @@ require (
 	golang.org/x/text v0.43.0 // indirect
 )
 
-replace github.com/mind-vm/gpy => ../..
+replace github.com/mind-vm/thinkit/python => ../..
 
-replace github.com/mind-vm/thinkit => ../../../thinkit
+replace github.com/mind-vm/thinkit => ../../..

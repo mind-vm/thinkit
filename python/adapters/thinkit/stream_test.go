@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/gpy"
-	"github.com/mind-vm/gpy/adapters/thinkit"
 	"github.com/mind-vm/thinkit/agentloop"
 	"github.com/mind-vm/thinkit/agentloopmem"
 	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/python"
+	"github.com/mind-vm/thinkit/python/adapters/thinkit"
 	"github.com/mind-vm/thinkit/sandbox"
 )
 
@@ -30,7 +30,7 @@ func (b *byRune) Stream(_ context.Context, _ llm.CompletionRequest, on func(stri
 
 // The streamer has to recognise the scripts of this language, not JavaScript.
 func TestScriptIsNotStreamedAsProse(t *testing.T) {
-	pool, err := gpy.NewPool(gpy.PoolConfig{Isolation: gpy.InProcess, MaxConcurrent: 1})
+	pool, err := python.NewPool(python.PoolConfig{Isolation: python.InProcess, MaxConcurrent: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package gpy
+package python
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mind-vm/gpy/internal/vm"
+	"github.com/mind-vm/thinkit/python/internal/vm"
 )
 
 // ErrSessionLost is returned by sessions that were closed or that ended

@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 )
 
 var fence = regexp.MustCompile("^\\s*(`{3,}|~{3,})\\s*(\\S*)")
@@ -43,7 +43,7 @@ func ExtractScript(reply string) (src string, ok bool) {
 		}
 		tries++
 		src := strings.Join(lines[start:i], "\n")
-		if _, err := gpy.Compile("script.py", src, gpy.CompileOptions{}); err == nil {
+		if _, err := python.Compile("script.py", src, python.CompileOptions{}); err == nil {
 			return src, true
 		}
 	}

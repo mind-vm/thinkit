@@ -13,12 +13,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/gpy"
-	"github.com/mind-vm/gpy/adapters/thinkit"
 	"github.com/mind-vm/thinkit/agentloop"
 	"github.com/mind-vm/thinkit/agentloopmem"
 	"github.com/mind-vm/thinkit/ext"
 	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/python"
+	"github.com/mind-vm/thinkit/python/adapters/thinkit"
 	"github.com/mind-vm/thinkit/sandbox"
 )
 
@@ -75,7 +75,7 @@ func block(code string) string { return "```python\n" + code + "\n```" }
 func TestLoop(t *testing.T) {
 	for _, channel := range []agentloop.Channel{agentloop.ChannelText, agentloop.ChannelTool} {
 		t.Run(fmt.Sprint("channel ", channel), func(t *testing.T) {
-			pool, err := gpy.NewPool(gpy.PoolConfig{MaxConcurrent: 2})
+			pool, err := python.NewPool(python.PoolConfig{MaxConcurrent: 2})
 			if err != nil {
 				t.Fatal(err)
 			}

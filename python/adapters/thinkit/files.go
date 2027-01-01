@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mind-vm/goja"
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 	"github.com/mind-vm/thinkit/sandbox"
 )
 
@@ -47,7 +47,7 @@ func (r *Runner) bindFiles(specs map[string]sandbox.FuncSpec) error {
 func (w *workspaceFiles) call(ctx context.Context, name string, args ...any) (any, error) {
 	v, err := w.r.invoke(ctx, w.fn[name], args)
 	if text, ok := strings.CutPrefix(errText(err), "RuntimeError: "); ok && w.r.run.halted == nil {
-		return nil, gpy.Raise("PermissionError", "%s", strings.TrimPrefix(text, name+": "))
+		return nil, python.Raise("PermissionError", "%s", strings.TrimPrefix(text, name+": "))
 	}
 	return v, err
 }
@@ -59,28 +59,28 @@ func errText(err error) string {
 	return err.Error()
 }
 
-// Outside implements gpy.Outsider.
+// Outside implements python.Outsider.
 func (w *workspaceFiles) Outside(string) string { return w.r.cfg.Outside }
 
-func (w *workspaceFiles) Stat(ctx context.Context, name string) (gpy.FileInfo, error) {
+func (w *workspaceFiles) Stat(ctx context.Context, name string) (python.FileInfo, error) {
 	v, err := w.call(ctx, "_fileStat", name)
 	if err != nil {
-		return gpy.FileInfo{}, err
+		return python.FileInfo{}, err
 	}
 	m, ok := v.(map[string]any)
 	switch {
 	case !ok && w.made[name]:
-		return gpy.FileInfo{Name: path.Base(name), Dir: true}, nil
+		return python.FileInfo{Name: path.Base(name), Dir: true}, nil
 	case !ok:
-		return gpy.FileInfo{}, fs.ErrNotExist
+		return python.FileInfo{}, fs.ErrNotExist
 	case m["notDir"] == true:
-		return gpy.FileInfo{}, gpy.ErrNotDir
+		return python.FileInfo{}, python.ErrNotDir
 	}
 	return fileInfo(m), nil
 }
 
-func fileInfo(m map[string]any) gpy.FileInfo {
-	i := gpy.FileInfo{Size: whole(m["size"])}
+func fileInfo(m map[string]any) python.FileInfo {
+	i := python.FileInfo{Size: whole(m["size"])}
 	i.Name, _ = m["name"].(string)
 	i.Dir, _ = m["dir"].(bool)
 	if t := whole(m["mtime"]); t != 0 {
@@ -101,15 +101,15 @@ func whole(v any) int64 {
 	return 0
 }
 
-func (w *workspaceFiles) ReadDir(ctx context.Context, name string) ([]gpy.FileInfo, error) {
+func (w *workspaceFiles) ReadDir(ctx context.Context, name string) ([]python.FileInfo, error) {
 	i, err := w.Stat(ctx, name)
 	switch {
 	case err != nil:
 		return nil, err
 	case !i.Dir:
-		return nil, gpy.ErrNotDir
+		return nil, python.ErrNotDir
 	}
-	var out []gpy.FileInfo
+	var out []python.FileInfo
 	seen := map[string]bool{}
 	if v, err := w.call(ctx, "_fileStat", name); err != nil {
 		return nil, err
@@ -126,7 +126,7 @@ func (w *workspaceFiles) ReadDir(ctx context.Context, name string) ([]gpy.FileIn
 	}
 	for d := range w.made {
 		if b := path.Base(d); path.Dir(d) == name && !seen[b] {
-			out = append(out, gpy.FileInfo{Name: b, Dir: true})
+			out = append(out, python.FileInfo{Name: b, Dir: true})
 		}
 	}
 	return out, nil
@@ -162,14 +162,14 @@ func (w *workspaceFiles) ReadFile(ctx context.Context, name string) ([]byte, err
 	// The pack cuts a large file and says so in the text, and other content
 	// than text may change on the way. A script would write either back.
 	if int64(len(text)) != i.Size {
-		return nil, gpy.Raise("PermissionError", "%s cannot be read whole here: it is too large, or no text (%d bytes)", name, i.Size)
+		return nil, python.Raise("PermissionError", "%s cannot be read whole here: it is too large, or no text (%d bytes)", name, i.Size)
 	}
 	return []byte(text), nil
 }
 
 func (w *workspaceFiles) WriteFile(ctx context.Context, name string, data []byte) error {
 	if !utf8.Valid(data) {
-		return gpy.Raise("PermissionError", "%s: only text in UTF-8 can be written here", name)
+		return python.Raise("PermissionError", "%s: only text in UTF-8 can be written here", name)
 	}
 	_, err := w.call(ctx, "writeFile", name, string(data))
 	return err
@@ -189,9 +189,9 @@ func (w *workspaceFiles) Remove(ctx context.Context, name string) error {
 	case err != nil:
 		return err
 	case len(list) > 0:
-		return gpy.ErrNotEmpty
+		return python.ErrNotEmpty
 	case !w.made[name]:
-		return gpy.Raise("PermissionError", "%s: only files can be deleted here, an empty directory stays", name)
+		return python.Raise("PermissionError", "%s: only files can be deleted here, an empty directory stays", name)
 	}
 	delete(w.made, name)
 	return nil
@@ -205,15 +205,15 @@ func (w *workspaceFiles) Rename(ctx context.Context, from, to string) error {
 		return err
 	}
 	if i.Dir {
-		return gpy.Raise("PermissionError", "%s is a directory; move its files one by one", from)
+		return python.Raise("PermissionError", "%s is a directory; move its files one by one", from)
 	}
 	if d, err := w.Stat(ctx, path.Dir(to)); err != nil {
 		return err
 	} else if !d.Dir {
-		return gpy.ErrNotDir
+		return python.ErrNotDir
 	}
 	if t, err := w.Stat(ctx, to); err == nil && t.Dir {
-		return gpy.ErrIsDir
+		return python.ErrIsDir
 	}
 	data, err := w.ReadFile(ctx, from)
 	if err != nil {
@@ -232,7 +232,7 @@ func (w *workspaceFiles) Mkdir(ctx context.Context, name string) error {
 	if d, err := w.Stat(ctx, path.Dir(name)); err != nil {
 		return err
 	} else if !d.Dir {
-		return gpy.ErrNotDir
+		return python.ErrNotDir
 	}
 	w.made[name] = true
 	return nil

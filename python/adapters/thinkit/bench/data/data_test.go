@@ -12,22 +12,22 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/mind-vm/gpy"
 	"github.com/mind-vm/thinkit/bench"
+	"github.com/mind-vm/thinkit/python"
 )
 
 func TestMain(m *testing.M) {
-	gpy.WorkerMain()
+	python.WorkerMain()
 	os.Exit(m.Run())
 }
 
 func languages(t testing.TB) []language {
-	pool, err := gpy.NewPool(gpy.PoolConfig{MaxConcurrent: 2, MemoryBudget: 512 << 20})
+	pool, err := python.NewPool(python.PoolConfig{MaxConcurrent: 2, MemoryBudget: 512 << 20})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { pool.Close(context.Background()) })
-	return []language{javascript(), python(pool, false), python(pool, true)}
+	return []language{javascript(), pythonWith(pool, false), pythonWith(pool, true)}
 }
 
 func read(t testing.TB, name string) string {

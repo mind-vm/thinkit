@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mind-vm/gpy/internal/compile"
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/internal/compile"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 // Program is a linked program. It is immutable and safe for concurrent use.

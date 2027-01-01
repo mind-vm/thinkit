@@ -1,4 +1,4 @@
-package gpy
+package python
 
 import (
 	"bufio"
@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mind-vm/gpy/internal/wire"
+	"github.com/mind-vm/thinkit/python/internal/wire"
 )
 
 // Shared processes run many scripts at the same time, see

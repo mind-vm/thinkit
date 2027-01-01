@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 func init() {

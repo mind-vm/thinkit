@@ -1,4 +1,4 @@
-package gpy_test
+package python_test
 
 import (
 	"os"
@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 )
 
 // The .out files hold the output of CPython 3.14 for the script next to them.
@@ -17,7 +17,7 @@ func TestAgainstCPython(t *testing.T) {
 			src, _ := os.ReadFile(f)
 			want, err := os.ReadFile(strings.TrimSuffix(f, ".py") + ".out")
 			must(t, err)
-			r, err := run(t, string(src), gpy.RunOptions{})
+			r, err := run(t, string(src), python.RunOptions{})
 			must(t, err)
 			g, w := strings.Split(r.Output, "\n"), strings.Split(string(want), "\n")
 			for i := range max(len(g), len(w)) {

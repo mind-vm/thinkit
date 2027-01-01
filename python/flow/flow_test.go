@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/gpy"
-	"github.com/mind-vm/gpy/flow"
+	"github.com/mind-vm/thinkit/python"
+	"github.com/mind-vm/thinkit/python/flow"
 )
 
 func TestMain(m *testing.M) {
-	gpy.WorkerMain()
+	python.WorkerMain()
 	os.Exit(m.Run())
 }
 
@@ -62,7 +62,7 @@ assert late
 `
 
 func TestDiagram(t *testing.T) {
-	h := gpy.NewHost()
+	h := python.NewHost()
 	var added []string
 	if err := h.Func("def add(title: str, due: str | None = None) -> None", func(title string, _ *string) { added = append(added, title) }); err != nil {
 		t.Fatal(err)
@@ -102,16 +102,16 @@ n12 check 1 [late is set]
 	}
 }
 
-func run(t *testing.T, src string, h *gpy.Host, count bool) *gpy.Result {
+func run(t *testing.T, src string, h *python.Host, count bool) *python.Result {
 	t.Helper()
-	p, err := gpy.Compile("s", src, gpy.CompileOptions{Host: h, Count: count})
+	p, err := python.Compile("s", src, python.CompileOptions{Host: h, Count: count})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, err = gpy.Load(p.Marshal()); err != nil {
+	if p, err = python.Load(p.Marshal()); err != nil {
 		t.Fatal(err)
 	}
-	res, err := p.Run(context.Background(), gpy.RunOptions{Host: h})
+	res, err := p.Run(context.Background(), python.RunOptions{Host: h})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,14 +214,14 @@ n2 filter 1 [x]
 
 // Workers count too, also up to the point where a script is stopped.
 func TestCountsFromWorker(t *testing.T) {
-	p, err := gpy.NewPool(gpy.PoolConfig{})
+	p, err := python.NewPool(python.PoolConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer p.Close(context.Background())
-	job := gpy.Job{Name: "s", Source: "x = [i for i in range(300) if i % 3 == 0]\n1 / 0\nx = 1", Count: true}
+	job := python.Job{Name: "s", Source: "x = [i for i in range(300) if i % 3 == 0]\n1 / 0\nx = 1", Count: true}
 	res, err := p.Run(context.Background(), job)
-	var se *gpy.ScriptError
+	var se *python.ScriptError
 	if !errors.As(err, &se) || fmt.Sprint(res.Counts) != "[1 300 100 1 0]" {
 		t.Errorf("%v %v", res.Counts, err)
 	}
@@ -229,7 +229,7 @@ func TestCountsFromWorker(t *testing.T) {
 	if res, _ = p.Run(context.Background(), job); res.Counts != nil {
 		t.Errorf("counts without being asked: %v", res.Counts)
 	}
-	if job.Program, err = gpy.Compile("s", job.Source, gpy.CompileOptions{Count: true}); err != nil {
+	if job.Program, err = python.Compile("s", job.Source, python.CompileOptions{Count: true}); err != nil {
 		t.Fatal(err)
 	}
 	if res, _ = p.Run(context.Background(), job); len(res.Counts) != 5 {
@@ -269,12 +269,12 @@ func check(t *testing.T, name, src string) {
 			t.Fatalf("%s: nothing leads to line %d", name, n.Line)
 		}
 	}
-	p, err := gpy.Compile(name, src, gpy.CompileOptions{Count: true})
+	p, err := python.Compile(name, src, python.CompileOptions{Count: true})
 	if err != nil {
 		return
 	}
-	res, err := p.Run(context.Background(), gpy.RunOptions{Limits: gpy.Limits{Steps: 200_000, Memory: 16 << 20}})
-	var ie *gpy.InternalError
+	res, err := p.Run(context.Background(), python.RunOptions{Limits: python.Limits{Steps: 200_000, Memory: 16 << 20}})
+	var ie *python.InternalError
 	if errors.As(err, &ie) {
 		t.Fatalf("%s: %v\n%s", name, ie, ie.Stack)
 	}
@@ -327,8 +327,8 @@ orders = [{"id": 1, "days": 3}, {"id": 2, "days": 20}, {"id": 3, "days": 31}]
 late = [o for o in orders if o["days"] > 14]
 `
 	g, _ := flow.Of("orders.py", src, flow.Options{})
-	p, _ := gpy.Compile("orders.py", src, gpy.CompileOptions{Count: true})
-	res, _ := p.Run(context.Background(), gpy.RunOptions{})
+	p, _ := python.Compile("orders.py", src, python.CompileOptions{Count: true})
+	res, _ := p.Run(context.Background(), python.RunOptions{})
 	g.SetCounts(res.Counts)
 	for _, n := range g.Nodes {
 		for _, f := range n.Filters {

@@ -1,4 +1,4 @@
-package gpy
+package python
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mind-vm/gpy/internal/vm"
+	"github.com/mind-vm/thinkit/python/internal/vm"
 )
 
 // FileSystem is what scripts see as files, with open(), os and pathlib. The

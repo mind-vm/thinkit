@@ -1,4 +1,4 @@
-package gpy
+package python
 
 import (
 	"archive/zip"
@@ -240,7 +240,7 @@ func NewPool(cfg PoolConfig) (*Pool, error) {
 			}
 		case !workerReady.Load():
 			// Without it, every worker would run the application again.
-			err = errors.New("gpy: call gpy.WorkerMain() first in main to use worker processes")
+			err = errors.New("gpy: call python.WorkerMain() first in main to use worker processes")
 		default:
 			var path string
 			path, err = workerPath()

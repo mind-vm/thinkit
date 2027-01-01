@@ -9,7 +9,7 @@ import (
 	"time"
 	_ "time/tzdata" // time zones must not depend on the host
 
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 type (

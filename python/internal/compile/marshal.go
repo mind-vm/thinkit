@@ -9,7 +9,7 @@ import (
 	"math"
 	"math/big"
 
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 // FormatVersion changes whenever the bytecode changes incompatibly.

@@ -1,10 +1,10 @@
-// Package gpy runs Python scripts written by AI agents inside a sandbox.
+// Package python runs Python scripts written by AI agents inside a sandbox.
 //
 // A script has no access to files, the network, the environment or the host
 // process. The only way out are the host functions registered in a Host.
 // Compile checks and compiles a script once; the resulting Program is
 // immutable and can be run many times, also concurrently.
-package gpy
+package python
 
 import (
 	"context"
@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mind-vm/gpy/internal/compile"
-	"github.com/mind-vm/gpy/internal/vm"
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/internal/compile"
+	"github.com/mind-vm/thinkit/python/internal/vm"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 // Limits bounds a run. Zero fields take the value of DefaultLimits; use

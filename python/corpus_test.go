@@ -1,4 +1,4 @@
-package gpy_test
+package python_test
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 )
 
 // outOfScope matches Monty test files for features gpy leaves out on
@@ -73,18 +73,18 @@ func runCase(name, src string) string {
 	} else if m := regexp.MustCompile(`(?m)^# Raise=(.*)$`).FindStringSubmatch(src); m != nil {
 		want = m[1]
 	}
-	p, err := gpy.Compile(name, src, gpy.CompileOptions{})
+	p, err := python.Compile(name, src, python.CompileOptions{})
 	if err == nil {
-		_, err = p.Run(context.Background(), gpy.RunOptions{Limits: gpy.Limits{ExecTime: 20e9, Steps: 2e9, Memory: 1 << 30, Depth: 1000}})
+		_, err = p.Run(context.Background(), python.RunOptions{Limits: python.Limits{ExecTime: 20e9, Steps: 2e9, Memory: 1 << 30, Depth: 1000}})
 	}
-	var ie *gpy.InternalError
+	var ie *python.InternalError
 	if errors.As(err, &ie) {
 		return fmt.Sprintf("INTERNAL %v %s", ie.Panic, stackLine(ie.Stack))
 	}
 	if want == "" {
 		if err != nil {
 			line := ""
-			var se *gpy.ScriptError
+			var se *python.ScriptError
 			if errors.As(err, &se) && len(se.Traceback) > 0 {
 				line = fmt.Sprintf("line %d: ", se.Traceback[0].Line)
 				ls := strings.Split(src, "\n")

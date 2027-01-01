@@ -2,7 +2,7 @@
 // and the functions of the application it calls.
 //
 // The diagram is made from the syntax tree of the script, so it shows neither
-// more nor less than the code does. With the counts of a run (gpy.Result.Counts)
+// more nor less than the code does. With the counts of a run (python.Result.Counts)
 // it also shows what happened: how many rows passed a filter, and how often
 // each way was taken. A filter that lets the wrong rows through can then be
 // seen without reading Python.
@@ -17,8 +17,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/mind-vm/gpy/syntax"
-	txt "github.com/mind-vm/gpy/syntax/text"
+	"github.com/mind-vm/thinkit/python/syntax"
+	txt "github.com/mind-vm/thinkit/python/syntax/text"
 )
 
 // Words are the words of a diagram in one language.
@@ -109,7 +109,7 @@ type Edge struct {
 	minus    []int
 }
 
-// Of draws a script. The error is a *gpy.SyntaxError.
+// Of draws a script. The error is a *python.SyntaxError.
 func Of(name, src string, opt Options) (*Graph, error) {
 	m, err := syntax.Parse(name, src)
 	if err != nil {

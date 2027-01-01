@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/gpy"
 	"github.com/mind-vm/thinkit/bench"
+	"github.com/mind-vm/thinkit/python"
 	"github.com/mind-vm/thinkit/sandbox"
 )
 
@@ -98,11 +98,11 @@ func javascript() language {
 	}}
 }
 
-// python keeps the variables between the scripts of a run if keep is set.
+// pythonWith keeps the variables between the scripts of a run if keep is set.
 // The recorded test ran without.
-func python(pool *gpy.Pool, keep bool) language {
+func pythonWith(pool *python.Pool, keep bool) language {
 	return language{"python", promptPy, func(d *bench.Data) runner {
-		h := gpy.NewHost()
+		h := python.NewHost()
 		must := func(err error) {
 			if err != nil {
 				panic(err)
@@ -138,7 +138,7 @@ func python(pool *gpy.Pool, keep bool) language {
 		must(h.Func("def _save_state(state: dict) -> None", func(s map[string]any) error {
 			b, err := json.Marshal(s)
 			if err != nil {
-				return gpy.Raise("TypeError", "state must hold JSON values only: %v", err)
+				return python.Raise("TypeError", "state must hold JSON values only: %v", err)
 			}
 			dec := json.NewDecoder(bytes.NewReader(b))
 			dec.UseNumber()
@@ -147,11 +147,11 @@ func python(pool *gpy.Pool, keep bool) language {
 		}))
 		var vars []byte
 		return func(ctx context.Context, code string) (string, error) {
-			res, err := pool.Run(ctx, gpy.Job{Name: "script.py", Source: code + "\n_save_state(state)\n", Check: true, RunOptions: gpy.RunOptions{
+			res, err := pool.Run(ctx, python.Job{Name: "script.py", Source: code + "\n_save_state(state)\n", Check: true, RunOptions: python.RunOptions{
 				Keep: keep, Vars: vars, Host: h, Inputs: map[string]any{"state": state},
-				Limits: gpy.Limits{Memory: 256 << 20, Steps: gpy.Unlimited, ExecTime: 30 * time.Second, Output: 4 << 20, HostCalls: gpy.Unlimited, Exchange: 64 << 20}}})
+				Limits: python.Limits{Memory: 256 << 20, Steps: python.Unlimited, ExecTime: 30 * time.Second, Output: 4 << 20, HostCalls: python.Unlimited, Exchange: 64 << 20}}})
 			vars = res.Vars
-			var se *gpy.ScriptError
+			var se *python.ScriptError
 			if errors.As(err, &se) {
 				err = errors.New(se.Format())
 			}

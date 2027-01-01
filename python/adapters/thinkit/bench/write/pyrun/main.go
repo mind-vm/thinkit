@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 )
 
 func main() {
@@ -26,7 +26,7 @@ func main() {
 	if in.Files == nil {
 		in.Files = map[string]string{}
 	}
-	h := gpy.NewHost()
+	h := python.NewHost()
 	must := func(err error) {
 		if err != nil {
 			panic(err)
@@ -86,18 +86,18 @@ func main() {
 		Err      string            `json:"err"`
 		Warnings []string          `json:"warnings"`
 	}{Files: f}
-	pool, err := gpy.NewPool(gpy.PoolConfig{Isolation: gpy.InProcess})
+	pool, err := python.NewPool(python.PoolConfig{Isolation: python.InProcess})
 	must(err)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	res, err := pool.Run(ctx, gpy.Job{Name: "script.py", Source: in.Code, Check: true,
-		RunOptions: gpy.RunOptions{Host: h, Inputs: map[string]any{"state": map[string]any{}}}})
-	var se *gpy.ScriptError
+	res, err := pool.Run(ctx, python.Job{Name: "script.py", Source: in.Code, Check: true,
+		RunOptions: python.RunOptions{Host: h, Inputs: map[string]any{"state": map[string]any{}}}})
+	var se *python.ScriptError
 	if errors.As(err, &se) {
 		out.Err = se.Format()
 	} else if err != nil {
 		out.Err = err.Error()
-		var sy *gpy.SyntaxError
+		var sy *python.SyntaxError
 		if errors.As(err, &sy) {
 			out.Err = "SyntaxError: " + out.Err
 		}

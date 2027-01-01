@@ -1,5 +1,5 @@
 //go:build !race
 
-package gpy
+package python
 
 const raceFactor = 1
