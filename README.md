@@ -19,6 +19,18 @@ This return-threading design keeps the prompt small even for many-step
 runs: stale code is elided from history (only the most recent turn's script
 is kept verbatim) and large data never appears in the context window twice.
 
+## What is in this repository
+
+| Folder | What it is | Module |
+|---|---|---|
+| here | the agent loop, its sandbox and packs | `github.com/mind-vm/thinkit` |
+| [`python`](python/README.md) | a sandboxed Python interpreter in pure Go (gpy), without dependencies. Its [adapter](python/adapters/thinkit/README.md) lets agents write Python instead of JavaScript | `…/python`, `…/python/adapters/thinkit` |
+| [`assistent`](assistent/README.md) | an AI assistant for your own application: agent, conversations in Postgres and a sidebar in React. Documentation and interface are in German | `…/assistent` |
+| [`examples`](examples) | start here: [a Python script and an agent](examples/python/README.md), [an application with an assistant](examples/assistent-app/README.md), [blocks](examples/blocks), [the service](examples/serve) | partly their own |
+
+**Early stage.** The Python interpreter has had no independent security review.
+Do not run code of several mutually hostile tenants with it yet.
+
 ## Packages
 
 - **`agentloop`** — the reasoning loop itself: `Loop.Run` drives the
@@ -395,8 +407,9 @@ handful of behaviours that are load-bearing in ways the types do not show.
 It is written for an agent working here, and is the fastest orientation for
 a person too.
 
-GitHub Actions only builds every module (`.github/workflows/ci.yml`). Checks
-run locally before every pull request:
+GitHub Actions runs `go vet` and the tests of every module
+(`.github/workflows/ci.yml`). Before a pull request, run here and in the folder
+of every module you touched:
 
 ```sh
 gofmt -l .            # must print nothing
@@ -414,18 +427,11 @@ platform-specific files (`ext/pack_exec_*.go`) is yours to catch:
 ## Releasing
 
 A release is an annotated tag on `main`. A `v*` tag is already a Go module
-version: `go get` resolves it the moment it is pushed. Pushing it also runs
-`.github/workflows/release.yml`, which has GoReleaser (`.goreleaser.yaml`)
-build two CLIs for linux, darwin and windows: the stock `agentloop`
-(`agentloop_<version>_<os>_<arch>`, from `./cmd/agentloop`) and the MCP-enabled
-one (`agentloop-mcp_<version>_<os>_<arch>`, from `ext/mcp/cmd/agentloop`, built
-against the core at the tag through `ext/mcp/go.work`). Both archives hold a
-binary named `agentloop`, and both are attached to the GitHub release with
-`checksums.txt`; the tag message is the release's header. `go install
-github.com/mind-vm/thinkit/ext/mcp/cmd/agentloop@latest` remains the
-source route to the MCP build. The `browser/chrome/*` and
-`ext/mcp/*` tags are ignored by GoReleaser and publish nothing, as are the
-`workflow/*` tags of the engine that used to live here.
+version: `go get` resolves it the moment it is pushed. Every other module
+has tags of its own with its folder in front, such as `python/v0.1.0` or
+`assistent/v0.1.0`. `replace` counts only inside this repository, so before its tag a
+module needs the published versions of the modules it uses in its `go.mod`: first
+the core and `python`, then `python/adapters/thinkit`, then `assistent`.
 
 **The tag message is the release's only explanation.** Its first line is
 the version; everything after it is the reason the number moved, what an

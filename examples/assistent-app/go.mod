@@ -3,16 +3,16 @@ module github.com/mind-vm/thinkit/examples/assistent-app
 go 1.27
 
 replace (
-	github.com/mind-vm/assistent => ../../../assistent
 	github.com/mind-vm/thinkit => ../..
+	github.com/mind-vm/thinkit/assistent => ../../assistent
 	github.com/mind-vm/thinkit/python => ../../python
 	github.com/mind-vm/thinkit/python/adapters/thinkit => ../../python/adapters/thinkit
 )
 
 require (
 	github.com/jackc/pgx/v5 v5.14.1
-	github.com/mind-vm/assistent v0.0.0
 	github.com/mind-vm/thinkit v0.0.0
+	github.com/mind-vm/thinkit/assistent v0.0.0
 	github.com/mind-vm/thinkit/python v0.0.0
 )
 

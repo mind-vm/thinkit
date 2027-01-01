@@ -15,9 +15,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/mind-vm/assistent"
-	"github.com/mind-vm/assistent/attrappe"
-	"github.com/mind-vm/assistent/gen/assistent/v1/assistentv1connect"
+	"github.com/mind-vm/thinkit/assistent"
+	"github.com/mind-vm/thinkit/assistent/attrappe"
+	"github.com/mind-vm/thinkit/assistent/gen/assistent/v1/assistentv1connect"
 	"github.com/mind-vm/thinkit/python"
 )
 

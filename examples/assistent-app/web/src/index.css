@@ -1,6 +1,6 @@
 @import "tailwindcss";
 /* Tailwind sucht Klassen sonst nur in diesem Ordner. */
-@source "../../../../../assistent/web";
+@source "../../../../assistent/web";
 
 /* Diese Farben benutzen shadcn und der Assistent. bad und primary-bg gibt es bei shadcn nicht. */
 :root {

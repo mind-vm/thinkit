@@ -3,6 +3,17 @@
 A Go engine for LLM agents that think by writing JavaScript. The README's
 package list is the map; this file is the part the code does not tell you.
 
+## Modules
+
+`python` (the interpreter, called gpy), `python/adapters/thinkit`, `assistent`,
+`ext/mcp`, `ext/s3`, `browser/chrome` and some examples are modules of their own,
+tied together with `replace`. After a change run the tests of those that use it.
+The core must not import any of them, and `python` must not import anything
+outside the standard library.
+
+`assistent` knows nothing about the application: tracing, login and data come in
+through `Config`. Its documentation and messages are German.
+
 ## Comment the why
 
 Every comment here explains a reason, a trade-off, or a consequence — never

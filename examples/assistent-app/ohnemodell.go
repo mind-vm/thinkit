@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 
-	"github.com/mind-vm/assistent"
+	"github.com/mind-vm/thinkit/assistent"
 	"github.com/mind-vm/thinkit/llm"
 )
 

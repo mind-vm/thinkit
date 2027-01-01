@@ -320,7 +320,7 @@ Eine Schleife, die nur kurzlebige Texte erzeugt, darf also beliebig lange laufen
 
 **Grenzen des Verfahrens:**
 
-- Es misst geschätzte Objektgrößen, nicht exakte Bytes des Go-Heaps. Neue Objektarten gehören in `TestMemoryEstimate`: Zählt eine zu wenig, ist das Limit umgehbar, siehe [Sicherheitsprüfung](sicherheitspruefung.md).
+- Es misst geschätzte Objektgrößen, nicht exakte Bytes des Go-Heaps. Neue Objektarten gehören in `TestMemoryEstimate`: Zählt eine zu wenig, ist das Limit umgehbar.
 - Zwischen zwei Durchläufen ist eine kleine Überschreitung möglich. Vorschlag: höchstens 12,5 % des Limits.
 - Der Go-Heap enthält zusätzlich noch nicht aufgeräumten Müll. Für die Serverplanung sollte man das Doppelte des Gesamtbudgets ansetzen. Im Lasttest belegten 8 Läufe an der Grenze von je 64 MB zusammen 1.008 MB. `GOMEMLIMIT` dient als weitere Bremse.
 - Teiltexte müssen kopiert werden. Sonst hält ein einzelnes Zeichen unbemerkt einen Megabyte-Text am Leben.

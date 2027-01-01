@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"slices"
 
-	"github.com/mind-vm/assistent"
+	"github.com/mind-vm/thinkit/assistent"
 )
 
 var staende = []string{"offen", "geliefert", "bezahlt"}

@@ -13,7 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/mind-vm/assistent"
+	"github.com/mind-vm/thinkit/assistent"
 )
 
 func neu(ctx context.Context, pool *pgxpool.Pool, m *assistent.Modell, log *slog.Logger, web string) (http.Handler, error) {

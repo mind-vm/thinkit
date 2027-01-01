@@ -1,6 +1,6 @@
 # Beispiel: App mit Assistent
 
-Ein kleines Auftragsbuch mit Postgres und KI-Assistent in der Seitenleiste. Es ist als Vorlage gedacht, um den Assistenten in eine eigene App einzubauen. Was er kann und wie er arbeitet, steht beim [Assistenten](../../../assistent/README.md).
+Ein kleines Auftragsbuch mit Postgres und KI-Assistent in der Seitenleiste. Es ist als Vorlage gedacht, um den Assistenten in eine eigene App einzubauen. Was er kann und wie er arbeitet, steht beim [Assistenten](../../assistent/README.md).
 
 ## Starten
 

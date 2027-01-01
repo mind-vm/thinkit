@@ -15,7 +15,7 @@ import (
 	"github.com/mind-vm/thinkit/python"
 )
 
-// The scripts of the security review, see docs/sicherheitspruefung.md. The
+// The scripts of the security review. The
 // first letter says what they are after: c the check and the compiler, n single
 // operations that take long, r regular expressions, m memory, s the stack,
 // e ways around the limits.

@@ -15,7 +15,7 @@
     "noUnusedParameters": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@assistent/*": ["../../../../assistent/web/*"],
+      "@assistent/*": ["../../../assistent/web/*"],
       // Der Assistent liegt außerhalb und hat keine eigenen Pakete.
       "@bufbuild/protobuf/codegenv2": ["./node_modules/@bufbuild/protobuf/dist/esm/codegenv2/index.d.ts"],
       "*": ["./node_modules/@types/*", "./node_modules/*"]
