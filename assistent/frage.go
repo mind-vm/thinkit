@@ -350,6 +350,9 @@ func Beantworten(ctx context.Context, f Frage) (Ergebnis, error) {
 				return hinweis, nil
 			}
 		}
+		if nurVerweis(in.Answer) {
+			return hinweisVerweis, nil
+		}
 		if ohneCodeBitte() && hatRohcode(in.Answer) {
 			return hinweisRohcode, nil
 		}
