@@ -16,6 +16,11 @@ func TestAuspacken(t *testing.T) {
 		// die Vorlage des Modells
 		"<tool_call>laden.waren\n<arg_key>art</arg_key>\n<arg_value>ein \"x\"</arg_value>\n<arg_key>n</arg_key><arg_value>3</arg_value><arg_key>alt</arg_key><arg_value>true</arg_value></tool_call>": skript(`print(laden.waren(art="ein \"x\"", n=3, alt=True))`),
 		"<tool_call>python<arg_key>code</arg_key><arg_value>print(1)</arg_value></tool_call>":                                                                                                         skript("print(1)"),
+		// die Nachricht statt des Textes
+		"[{'type': 'text', 'text': '```python\\nx = f\"{o[\\'n\\']}\"\\nprint(x)\\n```'}]": skript("x = f\"{o['n']}\"\nprint(x)"),
+		`[{'type': 'text', 'text': 'Zusammen **{zahl(s, 2, '€')}**.\n\nFertig.'}]`:         "Zusammen **{zahl(s, 2, '€')}**.\n\nFertig.",
+		`[{"type": "text", "text": "Ein \"Wort\"."}]`:                                      `Ein "Wort".`,
+		"So: [{'type': 'text', 'text': 'x'}]":                                              "So: [{'type': 'text', 'text': 'x'}]",
 		// erfundene Hinweise
 		"449.006,65 €.\n\n<system-reminder>Additional guidance.</system-reminder>":    "449.006,65 €.",
 		"Eins.\n<system-reminder>\na\n\nb</system-reminder>\n\nZwei.":                 "Eins.\n\nZwei.",

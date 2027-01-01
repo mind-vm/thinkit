@@ -29,6 +29,7 @@ type zeilen struct {
 	// imMonat sind die Spitzen eines Monats. Sie zählen nur, wenn der Satz ihn nennt: Eine Miete ist in jedem Monat die größte.
 	imMonat  [2]map[int64][]zeile
 	schnitte schnitte
+	anzahlen anzahlen
 }
 
 const gross, klein = 0, 1
@@ -85,6 +86,7 @@ func (z *zeilen) auswahlen(l []any) {
 	}
 	for _, x := range mengen {
 		z.schnitte.liste(x.summe, x.anzahl, x.monate)
+		z.anzahlen.merke(float64(x.summe)/100, x.anzahl)
 	}
 	for k, m := range je {
 		for art, p := range m {
@@ -133,6 +135,11 @@ func (z *zeilen) lies(x any) {
 		}
 		if s.firma != "" {
 			z.firmen[s.firma] = true
+		}
+		if a, ok := x["summe"].(float64); ok {
+			if n, ok := x["anzahl"].(float64); ok {
+				z.anzahlen.merke(a, int(n))
+			}
 		}
 		if a, ok := x["schnitt"].(float64); ok {
 			if b, ok := x["schnitt_je_monat"].(float64); ok {
@@ -236,7 +243,7 @@ func (z *zeilen) nachbarn(antwort string) (out []string) {
 		}
 		sage(z.leereMonate(satz))
 		sage(z.letzte(satz))
-		for _, x := range slices.Concat(z.groesste(satz), z.schnitte.falsch(satz)) {
+		for _, x := range slices.Concat(z.groesste(satz), z.schnitte.falsch(satz), z.anzahlen.falsch(satz)) {
 			sage(x)
 		}
 		for _, i := range jederBetrag.FindAllStringSubmatchIndex(satz, -1) {
@@ -453,6 +460,6 @@ func (b *belege) pruefeNachbarn(antwort string) string {
 	if len(l) == 0 {
 		return ""
 	}
-	return "A month, day, name or a word like largest or per month in it does not belong to the figure next to it. In the data it is: " + strings.Join(l, "; ") +
-		". Correct that, best with o['letzte'], o['groesste'], o['monate_ohne'] or the variables of the same row, {g['betrag']}, {g['tag']}, {g['name']}. Then give the answer again, otherwise unchanged."
+	return "A month, day, name, count or a word like largest or per month in it does not belong to the figure next to it. In the data it is: " + strings.Join(l, "; ") +
+		". Correct that, best with o['anzahl'], o['letzte'], o['groesste'], o['monate_ohne'] or the variables of the same row, {g['betrag']}, {g['tag']}, {g['name']}. Then give the answer again, otherwise unchanged."
 }
