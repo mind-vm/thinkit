@@ -164,9 +164,12 @@ func (b *belege) pruefeAngaben(antwort string) string {
 		"Copy the right one from the output, or compute it in a script and print it, or leave it out. Then give the answer again, otherwise unchanged."
 }
 
-// mitVorbehalt sagt der Person, welche Beträge auch nach den Hinweisen nicht belegt sind.
+// mitVorbehalt sagt der Person, welche Angaben auch nach den Hinweisen nicht belegt sind oder anders in den Daten stehen.
 func (b *belege) mitVorbehalt(antwort string) string {
-	l := b.unbelegte(ohneCode(antwort))
+	l, anders := b.unbelegte(ohneCode(antwort)), b.anders(antwort, true)
+	if len(anders) > 0 {
+		antwort += "\n\n**Nicht bestätigt:** In den Daten steht es anders: " + strings.TrimSuffix(strings.Join(anders, "; "), ".") + "."
+	}
 	if len(l) == 0 {
 		return antwort
 	}

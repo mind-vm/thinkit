@@ -20,7 +20,7 @@ func TestSchnitte(t *testing.T) {
 	liste := lies(`[{"betrag": -100.5, "tag": "2026-01-05", "name": "A GmbH"}, {"betrag": -200.5, "tag": "2026-01-20", "name": "A GmbH"}, {"betrag": -301.5, "tag": "2026-02-05", "name": "A GmbH"}, {"betrag": -400.5, "tag": "2026-02-20", "name": "A GmbH"}]`)
 	// Eine Zahlung im Monat: Beide Schnitte sind gleich.
 	miete := lies(`[{"betrag": -100.5, "tag": "2026-01-05", "name": "A GmbH"}, {"betrag": -200.5, "tag": "2026-02-20", "name": "A GmbH"}]`)
-	const proMonat = "3.497 € is the average per payment, per month it is 6.994,75 €"
+	const proMonat = "3.497 € ist der Schnitt je Zahlung, je Monat sind es 6.994,75 €"
 	for _, f := range []struct {
 		z          *zeilen
 		text, will string
@@ -29,14 +29,14 @@ func TestSchnitte(t *testing.T) {
 		{uebersicht, "24 Zahlungen, im Schnitt **3.497 €** brutto je Monat.", proMonat},
 		{uebersicht, "Monatsdurchschnitt: 3.497 €", proMonat},
 		{uebersicht, "Das sind pro Monat rund 3.497 €.", proMonat},
-		{uebersicht, "im Schnitt 3.497,38 € monatlich", "3.497,38 € is the average per payment, per month it is 6.994,75 €"},
-		{uebersicht, "im Schnitt 6.994,75 € je Zahlung", "6.994,75 € is the average per month, per payment it is 3.497,38 €"},
+		{uebersicht, "im Schnitt 3.497,38 € monatlich", "3.497,38 € ist der Schnitt je Zahlung, je Monat sind es 6.994,75 €"},
+		{uebersicht, "im Schnitt 6.994,75 € je Zahlung", "6.994,75 € ist der Schnitt je Monat, je Zahlung sind es 3.497,38 €"},
 		{uebersicht, "im Schnitt 3.497 € je Zahlung und 6.995 € pro Monat", ""},
 		{uebersicht, "zwei Zahlungen pro Monat, im Schnitt 3.497 €", ""},
 		{uebersicht, "zwölf Leasingraten, im Schnitt 4.579 € je Monat", ""},
 		{uebersicht, "im Schnitt 3.497 €", ""},
 		{uebersicht, "höchstens 7.000 € je Monat", ""},
-		{liste, "im Schnitt 250,75 € pro Monat", "250,75 € is the average per payment, per month it is 501,50 €"},
+		{liste, "im Schnitt 250,75 € pro Monat", "250,75 € ist der Schnitt je Zahlung, je Monat sind es 501,50 €"},
 		{liste, "im Schnitt 501,50 € pro Monat", ""},
 		{miete, "im Schnitt 150,50 € pro Monat", ""},
 		{miete, "im Schnitt 150,50 € je Zahlung", ""},

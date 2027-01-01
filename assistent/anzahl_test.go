@@ -15,11 +15,11 @@ func TestAnzahlen(t *testing.T) {
 	var z zeilen
 	z.lies(x)
 	for text, will := range map[string]string{
-		"Es enthalten **37 Zahlungen** das Wort „Fahrzeug“ im Zweck, zusammen **54.948,62 €** (Ausgaben).": "54.948,62 € is the total of 12 payments, not of 37",
-		"Die Kategorie umfasst 24 Zahlungen mit zusammen -54.949 €.":                                       "54.949 € is the total of 12 payments, not of 24",
-		"insgesamt 24 Zahlungen über 54.948,62 €":                                                          "54.948,62 € is the total of 12 payments, not of 24",
-		"54.948,62 € in 24 Zahlungen":                                                                      "54.948,62 € is the total of 12 payments, not of 24",
-		"301,00 € in 3 Zahlungen":                                                                          "301,00 € is the total of 2 payments, not of 3",
+		"Es enthalten **37 Zahlungen** das Wort „Fahrzeug“ im Zweck, zusammen **54.948,62 €** (Ausgaben).": "54.948,62 € ist die Summe von 12 Zahlungen, nicht von 37",
+		"Die Kategorie umfasst 24 Zahlungen mit zusammen -54.949 €.":                                       "54.949 € ist die Summe von 12 Zahlungen, nicht von 24",
+		"insgesamt 24 Zahlungen über 54.948,62 €":                                                          "54.948,62 € ist die Summe von 12 Zahlungen, nicht von 24",
+		"54.948,62 € in 24 Zahlungen":                                                                      "54.948,62 € ist die Summe von 12 Zahlungen, nicht von 24",
+		"301,00 € in 3 Zahlungen":                                                                          "301,00 € ist die Summe von 2 Zahlungen, nicht von 3",
 		"301,00 € in 2 Zahlungen":                                                                          "",
 		"12 Zahlungen, zusammen 54.948,62 €, von 24 Zahlungen über 83.937,00 €":                            "",
 		"24 Zahlungen, davon zusammen 54.948,62 € an Leasing Union":                                        "",
@@ -28,7 +28,7 @@ func TestAnzahlen(t *testing.T) {
 		"83.937,00 € in 12 Monaten":                                                                        "",
 		"37 Zahlungen, zusammen 999,99 €":                                                                  "",
 		"2026 zwölf Zahlungen über insgesamt 54.948,62 €":                                                  "",
-		"Elf Zahlungen im Jahr 2026 enthalten das Wort, zusammen -83.937,00 € – alles Leasingraten":        "83.937,00 € is the total of 24 payments, not of 11",
+		"Elf Zahlungen im Jahr 2026 enthalten das Wort, zusammen -83.937,00 € – alles Leasingraten":        "83.937,00 € ist die Summe von 24 Zahlungen, nicht von 11",
 		"zwölf monatliche Leasingraten, insgesamt 54.948,62 €":                                             "",
 		"jeden Monat zwei Zahlungen – die Rate an Leasing Union mit zusammen 54.948,62 €":                  "",
 		"37 Zahlungen enthalten das Wort":                                                                  "",

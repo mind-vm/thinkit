@@ -30,6 +30,8 @@ Das Modell schreibt kleine Python-Skripte. Sie laufen über `thinkit` und `gpy` 
 
 **Anzahl neben einer Summe:** „37 Zahlungen, zusammen 54.948,62 €“, obwohl es 12 waren. `anzahl.go` merkt sich zu jeder Summe, aus wie vielen Zahlungen sie bestand, und schickt die Antwort zurück, wenn daneben eine andere Anzahl steht. Eine Anzahl ohne Summe, oder mit einer, die nur ein Skript kennt, prüft niemand.
 
+**Wenn das Modell dabei bleibt:** Nach einigen Hinweisen gilt die Antwort trotzdem. Steht dann noch etwas anders in den Daten, die größte Zahlung, ein Tag, eine Anzahl oder ein Schnitt, liest die Person darunter „Nicht bestätigt“ mit dem richtigen Wert. Dort zählt nur, was eindeutig zum Betrag gehört, denn ein Fehlalarm kostet hier Vertrauen und nicht nur einen Versuch.
+
 **Kaputte Links und halbe Platzhalter:** Eine Adresse im Internet muss in den Daten, im Auftrag oder in der Frage stehen, sonst ist sie erfunden. Zurück gehen auch Links, die falsch geschrieben sind, `[Kosten]([alle](/umsaetze))` oder `](%2Fumsaetze)`, und ein Ausdruck ohne Ende wie `{t['zweck}`. Hilft der Hinweis nicht, bleibt vom Link der Text, und für den Ausdruck steht „(fehlt)“ da. Steht ein Ausdruck in der falschen Klammer, `[zahl(o['summe'], 2, '€')]`, wird er trotzdem eingesetzt. Eine Antwort, die nur aus einem Link besteht, geht zurück.
 
 **Was das Modell über das Umfeld weiß:** Zeitpunkt, Zeitzone und offene Seite stehen im Auftrag. `heute()` gibt den Tag der Person als Variable und rechnet auch, `heute(monate=-3)`. Mit `Config.Stand` sagt eine App, wie weit ihre Daten reichen, in der Seitenleiste und bei `Beantworten`. Ohne das nahm das Modell für „die letzten drei Monate“ in 6 von 10 Fällen einen Monat ohne Kontoauszüge dazu. Wer fragt, erfährt es nicht.
