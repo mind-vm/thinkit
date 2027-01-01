@@ -84,7 +84,7 @@ func (a anzahlen) falsch(satz string) (out []string) {
 				}
 			}
 			if richtig > 0 && !stimmt {
-				out = append(out, strings.TrimSpace(satz[b[2]:b[3]])+" € is the total of "+strconv.Itoa(richtig)+" payments, not of "+strconv.Itoa(genannt))
+				out = append(out, strings.TrimSpace(satz[b[2]:b[3]])+" € ist die Summe von "+strconv.Itoa(richtig)+" Zahlungen, nicht von "+strconv.Itoa(genannt))
 			}
 		}
 	}

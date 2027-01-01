@@ -53,9 +53,9 @@ func (s *schnitte) falsch(satz string) (out []string) {
 	}
 	for _, i := range jederBetrag.FindAllStringSubmatchIndex(satz, -1) {
 		davor, danach := strings.ToLower(satz[:i[2]]), strings.ToLower(satz[i[1]:])
-		ist, soll, hier, dort := s.jeZahlung, s.jeMonat, "payment", "month"
+		ist, soll, hier, dort := s.jeZahlung, s.jeMonat, "Zahlung", "Monat"
 		if einzelnDanach.MatchString(danach) {
-			ist, soll, hier, dort = s.jeMonat, s.jeZahlung, "month", "payment"
+			ist, soll, hier, dort = s.jeMonat, s.jeZahlung, "Monat", "Zahlung"
 		} else if !monatlichDanach.MatchString(danach) && !monatlichDavor.MatchString(davor) {
 			continue
 		}
@@ -71,7 +71,7 @@ func (s *schnitte) falsch(satz string) (out []string) {
 			}
 		}
 		if da {
-			out = append(out, satz[i[2]:i[3]]+" € is the average per "+hier+", per "+dort+" it is "+alsZahl(float64(richtig)/100, 2, "€"))
+			out = append(out, satz[i[2]:i[3]]+" € ist der Schnitt je "+hier+", je "+dort+" sind es "+alsZahl(float64(richtig)/100, 2, "€"))
 		}
 	}
 	return out

@@ -113,3 +113,30 @@ func TestGroessteUndKleinste(t *testing.T) {
 		}
 	}
 }
+
+// Die Person liest nur, was eindeutig falsch ist.
+func TestStreng(t *testing.T) {
+	var x any
+	if err := json.Unmarshal([]byte(`[{"betrag": -4083.71, "tag": "2026-03-18", "name": "Leasing Union AG", "zweck": "Rate März 2026"}, {"betrag": -5118.48, "tag": "2026-04-20", "name": "Leasing Union AG", "zweck": "Rate April 2026"},
+		{"betrag": -14172.53, "tag": "2026-10-12", "name": "Paketdienst Elbe GmbH", "zweck": "Versand September 2026"}]`), &x); err != nil {
+		t.Fatal(err)
+	}
+	var z zeilen
+	z.lies(x)
+	for text, will := range map[string]string{
+		"Raten von 4.083,71 € bis 5.118,48 €, die letzte im April":     "",
+		"Raten von 4.083,71 € bis 5.118,48 € (Januar bis November)":    "",
+		"die beiden waren 4.083,71 € und 5.118,48 € (März bzw. April)": "",
+		"14.172,53 € an Paketdienst Elbe (Versand September 2026)":     "",
+		"Von Januar bis März zahlten wir einmal 5.118,48 €":            "",
+		"4.083,71 € (Juli), 5.118,48 € (April)":                        "4.083,71 € gehört zu März, nicht zu Juli",
+		"Im Juli waren es 4.083,71 €":                                  "4.083,71 € gehört zu März, nicht zu Juli",
+		"4.083,71 € am 19.03.2026 und 5.118,48 € am 20.04.2026":        "4.083,71 € gehört zu 18.03.2026, nicht zu 19.03.2026",
+		"Die Rate an Paketdienst Elbe war 4.083,71 €":                  "4.083,71 € gehört zu Leasing Union, nicht zu Paketdienst Elbe",
+		"Paketdienst Elbe 4.083,71 €, Leasing 5.118,48 €":              "",
+	} {
+		if ist := strings.Join(z.pruefe(text, true), "; "); ist != will {
+			t.Errorf("%s:\n %q, will\n %q", text, ist, will)
+		}
+	}
+}

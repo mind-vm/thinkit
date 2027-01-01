@@ -225,7 +225,11 @@ func (z *zeilen) zu(betrag string) []zeile {
 }
 
 // nachbarn nennt Beträge der Antwort, neben denen etwas Falsches steht, mit dem Richtigen.
-func (z *zeilen) nachbarn(antwort string) (out []string) {
+func (z *zeilen) nachbarn(antwort string) []string { return z.pruefe(antwort, false) }
+
+// pruefe mit streng nennt nur, was eindeutig zum Betrag gehört. Ein Fehlalarm kostet das Modell einen Versuch, die Person
+// aber das Vertrauen: In "11 Raten von 4.083 € bis 5.118 €, die größte im April" gehört der April nur zu einem der beiden.
+func (z *zeilen) pruefe(antwort string, streng bool) (out []string) {
 	if len(z.je) == 0 {
 		return nil
 	}
@@ -255,7 +259,7 @@ func (z *zeilen) nachbarn(antwort string) (out []string) {
 				}
 				continue
 			}
-			if was, statt := z.passt(satz, strings.TrimLeft(satz[i[1]:], "*"), l); was != "" {
+			if was, statt := z.passt(satz, strings.TrimLeft(satz[i[1]:], "*"), l, streng); was != "" {
 				sage(satz[i[2]:i[3]] + " € gehört zu " + was + ", nicht zu " + statt)
 			}
 		}
@@ -408,7 +412,8 @@ func (z *zeilen) groesste(satz string) (out []string) {
 }
 
 // passt prüft einen Betrag. Es reicht, wenn einer seiner Datensätze passt oder das Richtige irgendwo im Satz steht.
-func (z *zeilen) passt(satz, danach string, l []zeile) (was, statt string) {
+func (z *zeilen) passt(satz, danach string, l []zeile, streng bool) (was, statt string) {
+	eindeutig := !streng || len(jederBetrag.FindAllString(satz, 2)) == 1
 	alle := func(f func(zeile) bool) bool { return !slices.ContainsFunc(l, func(s zeile) bool { return !f(s) }) }
 	if m := tagDahinter.FindStringSubmatch(danach); m != nil && alle(func(s zeile) bool { return s.tag != "" }) {
 		if t := tageIn(m[1], false); len(t) == 1 && alle(func(s zeile) bool {
@@ -421,26 +426,27 @@ func (z *zeilen) passt(satz, danach string, l []zeile) (was, statt string) {
 	if alle(func(s zeile) bool { return s.im() > 0 }) {
 		genannt := monatIn.FindAllStringSubmatch(satz, -1)
 		tage := tageIn(satz, false)
+		direkt := false
 		if m := monatDahinter.FindStringSubmatch(danach); m != nil {
 			if x := monatIn.FindAllStringSubmatch(m[1], -1); x != nil {
-				genannt, tage = x, nil
+				genannt, tage, direkt = x, nil, true
 			}
 		}
-		if len(genannt) > 0 && alle(func(s zeile) bool {
+		if len(genannt) > 0 && (direkt || eindeutig && (!streng || len(genannt) == 1)) && alle(func(s zeile) bool {
 			return !slices.ContainsFunc(genannt, func(m []string) bool { return monatsnummer(m) == s.im() || strings.Contains(s.zweck, m[0]) }) &&
 				!slices.ContainsFunc(tage, func(t tag) bool { return t.monat == s.im() })
 		}) {
 			return strings.Split(monate, "|")[l[0].im()-1], genannt[0][0]
 		}
 	}
-	if alle(func(s zeile) bool { return s.firma != "" && !kurzGenannt(satz, s.firma) }) {
+	if eindeutig && alle(func(s zeile) bool { return s.firma != "" && !kurzGenannt(satz, s.firma) }) {
 		var genannt []string
 		for f := range z.firmen {
 			if strings.Contains(satz, f) {
 				genannt = append(genannt, f)
 			}
 		}
-		if slices.Sort(genannt); len(genannt) > 0 {
+		if slices.Sort(genannt); len(genannt) == 1 || !streng && len(genannt) > 0 {
 			return l[0].firma, genannt[0]
 		}
 	}
@@ -452,11 +458,19 @@ func kurzGenannt(satz, firma string) bool {
 	return slices.ContainsFunc(strings.Fields(firma), func(w string) bool { return len(w) > 3 && strings.Contains(satz, w) })
 }
 
-// pruefeNachbarn schickt eine Antwort zurück, in der neben einem Betrag der falsche Monat, Tag oder Name steht.
-func (b *belege) pruefeNachbarn(antwort string) string {
+// anders nennt Angaben der Antwort, die in den Daten anders stehen, auf Deutsch: Mit streng liest es die Person.
+func (b *belege) anders(antwort string, streng bool) []string {
+	if b == nil || b.seiten == nil { // im Web gibt es keine solchen Daten
+		return nil
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	l := b.zeilen.nachbarn(antwort)
+	return b.zeilen.pruefe(antwort, streng)
+}
+
+// pruefeNachbarn schickt eine Antwort zurück, in der neben einem Betrag der falsche Monat, Tag oder Name steht.
+func (b *belege) pruefeNachbarn(antwort string) string {
+	l := b.anders(antwort, false)
 	if len(l) == 0 {
 		return ""
 	}
