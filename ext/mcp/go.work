@@ -2,4 +2,7 @@
 // strukturierte Ergebnisse anders liefert.
 go 1.26.5
 
-use .
+use (
+	.
+	../..
+)

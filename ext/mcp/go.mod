@@ -2,7 +2,7 @@ module github.com/mind-vm/thinkit/ext/mcp
 
 go 1.26.0
 
-require github.com/mind-vm/thinkit v0.0.0
+require github.com/mind-vm/thinkit v0.1.0
 
 require github.com/mind-vm/goja v0.0.0-20261225082531-4cd37de490d8 // indirect
 
@@ -45,5 +45,3 @@ require (
 	modernc.org/memory v1.11.0 // indirect
 	modernc.org/sqlite v1.57.0 // indirect
 )
-
-replace github.com/mind-vm/thinkit => ../..
