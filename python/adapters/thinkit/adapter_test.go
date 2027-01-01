@@ -10,14 +10,14 @@ import (
 	"time"
 
 	"github.com/mind-vm/goja"
-	"github.com/mind-vm/gpy"
-	"github.com/mind-vm/gpy/adapters/thinkit"
 	"github.com/mind-vm/thinkit/ext"
+	"github.com/mind-vm/thinkit/python"
+	"github.com/mind-vm/thinkit/python/adapters/thinkit"
 	"github.com/mind-vm/thinkit/sandbox"
 )
 
 func TestMain(m *testing.M) {
-	gpy.WorkerMain()
+	python.WorkerMain()
 	os.Exit(m.Run())
 }
 
@@ -50,9 +50,9 @@ type setup struct {
 }
 
 func each(t *testing.T, f func(t *testing.T, s *setup)) {
-	for name, iso := range map[string]gpy.Isolation{"worker": gpy.WorkerProcess, "in process": gpy.InProcess} {
+	for name, iso := range map[string]python.Isolation{"worker": python.WorkerProcess, "in process": python.InProcess} {
 		t.Run(name, func(t *testing.T) {
-			pool, err := gpy.NewPool(gpy.PoolConfig{Isolation: iso, MaxConcurrent: 2})
+			pool, err := python.NewPool(python.PoolConfig{Isolation: iso, MaxConcurrent: 2})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -110,11 +110,11 @@ found
 func TestErrors(t *testing.T) {
 	each(t, func(t *testing.T, s *setup) {
 		// Mistakes are found before anything runs.
-		var ce *gpy.CheckError
+		var ce *python.CheckError
 		if _, err := s.Run(bg, "a.py", "import stores\nstores.list()\nstores.read()", thinkit.Options{}); !errors.As(err, &ce) || len(s.calls) != 0 {
 			t.Errorf("check: %v, calls %v", err, s.calls)
 		}
-		var se *gpy.ScriptError
+		var se *python.ScriptError
 		// The pack's own validation.
 		if _, err := s.Run(bg, "a.py", "import stores\nstores.read('')", thinkit.Options{}); !errors.As(err, &se) || se.Message != "stores.read: documentId is required" {
 			t.Errorf("validation: %v", err)
@@ -122,7 +122,7 @@ func TestErrors(t *testing.T) {
 		if _, err := s.Run(bg, "a.py", "import stores\n1/0", thinkit.Options{}); !errors.As(err, &se) || se.Type != "ZeroDivisionError" {
 			t.Errorf("script: %v", err)
 		}
-		var le *gpy.LimitError
+		var le *python.LimitError
 		if _, err := s.Run(bg, "a.py", "while True: pass", thinkit.Options{}); !errors.As(err, &le) {
 			t.Errorf("limit: %v", err)
 		}
@@ -135,7 +135,7 @@ func TestErrors(t *testing.T) {
 			t.Errorf("afterwards: %v %v", res, err)
 		}
 	})
-	if _, err := thinkit.New(sandbox.New(), thinkit.Config{Pool: &gpy.Pool{}, Funcs: thinkit.Stores}); err == nil {
+	if _, err := thinkit.New(sandbox.New(), thinkit.Config{Pool: &python.Pool{}, Funcs: thinkit.Stores}); err == nil {
 		t.Error("missing pack was accepted")
 	}
 }
@@ -246,7 +246,7 @@ func TestLimits(t *testing.T) {
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			pool, err := gpy.NewPool(gpy.PoolConfig{Isolation: gpy.InProcess})
+			pool, err := python.NewPool(python.PoolConfig{Isolation: python.InProcess})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -286,7 +286,7 @@ func TestLimits(t *testing.T) {
 
 // Values keep their meaning on the way through JavaScript.
 func TestValues(t *testing.T) {
-	pool, err := gpy.NewPool(gpy.PoolConfig{Isolation: gpy.InProcess})
+	pool, err := python.NewPool(python.PoolConfig{Isolation: python.InProcess})
 	if err != nil {
 		t.Fatal(err)
 	}

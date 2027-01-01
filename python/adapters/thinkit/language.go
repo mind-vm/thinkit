@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 	"github.com/mind-vm/thinkit/sandbox"
 )
 
@@ -128,10 +128,10 @@ func (l *Language) Run(ctx context.Context, sb *sandbox.Sandbox, script string, 
 		return "", nil, err
 	}
 	res, logs, err := r.execute(ctx, scriptName, script, Options{Inputs: inputs, Keep: true, Vars: vars}, true)
-	var se *gpy.ScriptError
+	var se *python.ScriptError
 	switch {
 	case err == nil, errors.As(err, &se):
-	case errors.Is(err, gpy.ErrVars): // written by an incompatible version
+	case errors.Is(err, python.ErrVars): // written by an incompatible version
 		next, _ := json.Marshal(inputs)
 		return logs, next, errors.New("the variables of the earlier scripts are lost, define them again; this script was not run")
 	default:
@@ -181,7 +181,7 @@ func (l *Language) Effect(summary string) string {
 }
 
 func largest(vars []byte) string {
-	list, _ := gpy.DescribeVars(vars)
+	list, _ := python.DescribeVars(vars)
 	if len(list) == 0 || len(list) > 20 {
 		return ""
 	}
@@ -215,23 +215,23 @@ func (l *Language) Shape(state json.RawMessage) string {
 		return ""
 	}
 	if len(inputs) > 0 { // before the first script
-		p, err := gpy.Compile("", "", gpy.CompileOptions{})
+		p, err := python.Compile("", "", python.CompileOptions{})
 		if err != nil {
 			return ""
 		}
-		res, err := p.Run(context.Background(), gpy.RunOptions{Inputs: inputs, Vars: vars, Keep: true})
+		res, err := p.Run(context.Background(), python.RunOptions{Inputs: inputs, Vars: vars, Keep: true})
 		if err != nil {
 			return ""
 		}
 		vars = res.Vars
 	}
-	list, _ := gpy.DescribeVars(vars)
+	list, _ := python.DescribeVars(vars)
 	return describe(list)
 }
 
 const maxShown = 40
 
-func describe(list []gpy.Var) string {
+func describe(list []python.Var) string {
 	var b strings.Builder
 	n := 0
 	for _, v := range list {
@@ -253,8 +253,8 @@ func describe(list []gpy.Var) string {
 // such as a suspension, stay as they are.
 func (l *Language) explain(err error, script string) error {
 	var (
-		se *gpy.ScriptError
-		ce *gpy.CheckError
+		se *python.ScriptError
+		ce *python.CheckError
 	)
 	lines := strings.Split(script, "\n")
 	source := func(n int) string {

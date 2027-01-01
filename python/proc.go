@@ -1,4 +1,4 @@
-package gpy
+package python
 
 import (
 	"bufio"
@@ -14,8 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mind-vm/gpy/internal/vm"
-	"github.com/mind-vm/gpy/internal/wire"
+	"github.com/mind-vm/thinkit/python/internal/vm"
+	"github.com/mind-vm/thinkit/python/internal/wire"
 )
 
 const (

@@ -15,7 +15,7 @@ Ein Python-Interpreter in reinem Go. Er führt Skripte von KI-Agenten in einer S
 ## Kommandozeile
 
 ```bash
-go install github.com/mind-vm/gpy/cmd/gpy@latest
+go install github.com/mind-vm/thinkit/python/cmd/gpy@latest
 
 gpy run script.py --input name=Anna --max-memory 64MB --stats
 gpy check script.py            # auch --json und --strict
@@ -28,19 +28,19 @@ Exit-Codes: 0 in Ordnung, 1 Skriptfehler, 2 Prüf- oder Syntaxfehler, 3 Limit er
 ## In einer Go-Anwendung
 
 ```go
-host := gpy.NewHost()
+host := python.NewHost()
 host.Func("def list_tasks(done: bool | None = None) -> list[dict]", app.ListTasks)
 host.Func("def create_task(title: str) -> int", app.CreateTask)
 
-if findings := gpy.Check("script.py", src, gpy.CheckOptions{Host: host}); len(findings) > 0 {
+if findings := python.Check("script.py", src, python.CheckOptions{Host: host}); len(findings) > 0 {
     // an den Agenten zurückgeben
 }
 
-prog, err := gpy.Compile("script.py", src, gpy.CompileOptions{Host: host})
-res, err := prog.Run(ctx, gpy.RunOptions{
+prog, err := python.Compile("script.py", src, python.CompileOptions{Host: host})
+res, err := prog.Run(ctx, python.RunOptions{
     Host:   host,
     Inputs: map[string]any{"project": 42},
-    Limits: gpy.Limits{Memory: 32 << 20, ExecTime: time.Second},
+    Limits: python.Limits{Memory: 32 << 20, ExecTime: time.Second},
 })
 // res.Value, res.Output, res.HostCalls, res.Usage
 ```
@@ -56,9 +56,9 @@ res, err := prog.Run(ctx, gpy.RunOptions{
 
 ```go
 func main() {
-    gpy.WorkerMain() // muss der erste Aufruf in main sein
+    python.WorkerMain() // muss der erste Aufruf in main sein
 
-    pool, err := gpy.NewPool(gpy.PoolConfig{
+    pool, err := python.NewPool(python.PoolConfig{
         MaxConcurrent:    8,
         MemoryBudget:     512 << 20,     // Summe der Speicherlimits aller Läufe
         TenantConcurrent: 2,
@@ -67,9 +67,9 @@ func main() {
     // ...
     defer pool.Close(shutdownCtx)
 
-    res, err := pool.Run(ctx, gpy.Job{
+    res, err := pool.Run(ctx, python.Job{
         Tenant: tenantID, Name: "script.py", Source: src, Check: true,
-        RunOptions: gpy.RunOptions{Host: host},
+        RunOptions: python.RunOptions{Host: host},
     })
 }
 ```
@@ -84,7 +84,7 @@ func main() {
 - `Keep` und `Vars` geben Variablen von einem Skript an das nächste weiter, ohne einen Prozess zu belegen (siehe unten).
 - Eigene Fehler: `ErrBusy`, `ErrClosed`, `ErrSessionLost`, `*QuotaError`, `*CheckError`, `*WorkerError`
 - `pool.Stats()` und `PoolConfig.OnRun` liefern Messwerte für das Monitoring.
-- In Tests gehört `gpy.WorkerMain()` in `TestMain`.
+- In Tests gehört `python.WorkerMain()` in `TestMain`.
 
 ### Variablen zwischen Skripten erhalten
 
@@ -93,8 +93,8 @@ Modelle schreiben Skripte wie in einem Notebook und erwarten, dass Variablen aus
 ```go
 var vars []byte // je Agent, darf auch in einer Datenbank liegen
 for _, src := range scripts {
-    res, err := pool.Run(ctx, gpy.Job{Name: "script.py", Source: src, Check: true,
-        RunOptions: gpy.RunOptions{Host: host, Keep: true, Vars: vars}})
+    res, err := pool.Run(ctx, python.Job{Name: "script.py", Source: src, Check: true,
+        RunOptions: python.RunOptions{Host: host, Keep: true, Vars: vars}})
     vars = res.Vars // immer übernehmen, auch bei Fehlern
 }
 ```
@@ -112,8 +112,8 @@ for _, src := range scripts {
 
 Für Notebooks, in denen Zellen voneinander abhängen:
 
-- `gpy.Names` sagt, welche globalen Namen ein Skript setzt und benutzt, ohne es auszuführen.
-- `gpy.MergeVars` stellt aus den Variablen mehrerer Skripte die zusammen, die das nächste braucht.
+- `python.Names` sagt, welche globalen Namen ein Skript setzt und benutzt, ohne es auszuführen.
+- `python.MergeVars` stellt aus den Variablen mehrerer Skripte die zusammen, die das nächste braucht.
 - Skripte, die nur Funktionen, Klassen und Importe enthalten (`Definitions`), stellt man den abhängigen voran.
 
 ### Worker-Prozess oder im Prozess?
@@ -131,8 +131,8 @@ Beides nutzt dieselbe API, dieselben Limits und dieselbe Warteschlange. Umgescha
 Auch im Prozess haben Skripte keinen Zugriff auf Dateien oder Netzwerk, und Speicher- und Zeitlimits greifen. Müll, den Go noch nicht aufgeräumt hat, kommt zum Limit hinzu: `GOMEMLIMIT` für die App setzen. Worker funktionieren ebenso in Desktop-Apps, wenn ein Absturz die App nie mitreißen darf. Unter Windows sind sie noch nicht getestet.
 
 ```go
-pool, err := gpy.NewPool(gpy.PoolConfig{
-    Isolation:     gpy.InProcess,
+pool, err := python.NewPool(python.PoolConfig{
+    Isolation:     python.InProcess,
     MaxConcurrent: 4,    // so viele Jobs gleichzeitig
     Queue:         1000, // die übrigen warten
     TenantQueue:   1000, // nur ein Nutzer, also keine kleinere Grenze
@@ -144,10 +144,10 @@ pool, err := gpy.NewPool(gpy.PoolConfig{
 `Processes` holt die Skripte eines `InProcess`-Pools aus der App heraus. In jedem dieser Prozesse laufen viele Skripte gleichzeitig:
 
 ```go
-gpy.WorkerMain() // auch hier der erste Aufruf in main
+python.WorkerMain() // auch hier der erste Aufruf in main
 
-pool, err := gpy.NewPool(gpy.PoolConfig{
-    Isolation: gpy.InProcess,
+pool, err := python.NewPool(python.PoolConfig{
+    Isolation: python.InProcess,
     Processes: 2, // 0: in der App, wie ohne die Angabe
 })
 ```
@@ -171,12 +171,12 @@ pool, err := gpy.NewPool(gpy.PoolConfig{
 Von sich aus hat ein Skript keine Dateien, nur Pfade berechnen geht immer. Die Anwendung kann ein Dateisystem anmelden. Skripte benutzen es mit `open()`, `os`, `os.path` und `pathlib` wie gewohnt:
 
 ```go
-files, err := gpy.NewMemFS(map[string]string{"daten/a.csv": "n,v\n"})
-host := gpy.NewHost()
+files, err := python.NewMemFS(map[string]string{"daten/a.csv": "n,v\n"})
+host := python.NewHost()
 err = host.Files(files, "/projekt") // was os.getcwd() zeigt
 ```
 
-- **`MemFS`** liegt im Speicher und begrenzt seine Größe selbst (`MaxBytes`). Für alles andere gibt es die Schnittstelle `gpy.FileSystem` mit sieben Methoden. gpy selbst fasst die Platte nie an.
+- **`MemFS`** liegt im Speicher und begrenzt seine Größe selbst (`MaxBytes`). Für alles andere gibt es die Schnittstelle `python.FileSystem` mit sieben Methoden. gpy selbst fasst die Platte nie an.
 - **Namen** kommen bereinigt und relativ zur Wurzel an. Was hinausführt, lehnt gpy mit `PermissionError` ab.
 - **Jeder Zugriff** zählt als Aufruf einer Host-Funktion, `Limits.Exchange` begrenzt die Größe einer Datei.
 - **Geschrieben** wird beim Schließen oder `flush()`. Vergisst ein Skript das, geschieht es vor dem nächsten Aufruf einer Host-Funktion und am Ende.

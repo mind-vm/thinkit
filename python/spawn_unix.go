@@ -1,6 +1,6 @@
 //go:build unix && !linux
 
-package gpy
+package python
 
 import (
 	"os"

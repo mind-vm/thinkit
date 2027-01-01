@@ -1,4 +1,4 @@
-package gpy_test
+package python_test
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 )
 
 // The scripts of the security review, see docs/sicherheitspruefung.md. The
@@ -76,20 +76,20 @@ func heapInUse() uint64 {
 	return s[0].Value.Uint64() + s[1].Value.Uint64()
 }
 
-func attackPool(t *testing.T, n int) *gpy.Pool {
-	return newPool(t, gpy.PoolConfig{Isolation: gpy.InProcess, MaxConcurrent: n, Queue: 1000, TenantQueue: 1000})
+func attackPool(t *testing.T, n int) *python.Pool {
+	return newPool(t, python.PoolConfig{Isolation: python.InProcess, MaxConcurrent: n, Queue: 1000, TenantQueue: 1000})
 }
 
-func attack(t *testing.T, p *gpy.Pool, src string) {
-	h := gpy.NewHost()
+func attack(t *testing.T, p *python.Pool, src string) {
+	h := python.NewHost()
 	must(t, h.Func("def host(x: object) -> object", func(x any) any { return x }))
 	start := time.Now()
-	_, err := p.Run(context.Background(), gpy.Job{Name: "a.py", Source: src, Check: true, RunOptions: gpy.RunOptions{Host: h,
-		Limits: gpy.Limits{Memory: attackMemory, ExecTime: slower * 400 * time.Millisecond, Steps: gpy.Unlimited, Timeout: slower * 20 * time.Second}}})
+	_, err := p.Run(context.Background(), python.Job{Name: "a.py", Source: src, Check: true, RunOptions: python.RunOptions{Host: h,
+		Limits: python.Limits{Memory: attackMemory, ExecTime: slower * 400 * time.Millisecond, Steps: python.Unlimited, Timeout: slower * 20 * time.Second}}})
 	if d := time.Since(start); d > slower*15*time.Second {
 		t.Errorf("took %v", d)
 	}
-	var ie *gpy.InternalError
+	var ie *python.InternalError
 	if errors.As(err, &ie) {
 		t.Errorf("%v\n%s", ie, ie.Stack)
 	}
@@ -100,12 +100,12 @@ func attack(t *testing.T, p *gpy.Pool, src string) {
 
 // The check is work, too: it ends with the context, and with Limits.Timeout.
 func TestCheckCanBeCanceled(t *testing.T) {
-	both(t, func(t *testing.T, iso gpy.Isolation) {
-		p := newPool(t, gpy.PoolConfig{Isolation: iso, MaxConcurrent: 1})
-		job := gpy.Job{Source: attacks()["c comps"], Check: true, RunOptions: gpy.RunOptions{Limits: gpy.Limits{Timeout: 100 * time.Millisecond}}}
+	both(t, func(t *testing.T, iso python.Isolation) {
+		p := newPool(t, python.PoolConfig{Isolation: iso, MaxConcurrent: 1})
+		job := python.Job{Source: attacks()["c comps"], Check: true, RunOptions: python.RunOptions{Limits: python.Limits{Timeout: 100 * time.Millisecond}}}
 		start := time.Now()
 		_, err := p.Run(context.Background(), job)
-		var le *gpy.LimitError
+		var le *python.LimitError
 		if !errors.As(err, &le) || !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("got %v", err)
 		}
@@ -113,16 +113,16 @@ func TestCheckCanBeCanceled(t *testing.T) {
 			t.Errorf("took %v", d)
 		}
 		job.Source = "1"
-		job.Limits = gpy.Limits{}
+		job.Limits = python.Limits{}
 		if _, err := p.Run(context.Background(), job); err != nil {
 			t.Errorf("the pool is not usable any more: %v", err)
 		}
-		s, err := p.Session(context.Background(), "", gpy.SessionOptions{Limits: gpy.Limits{Timeout: 100 * time.Millisecond}})
+		s, err := p.Session(context.Background(), "", python.SessionOptions{Limits: python.Limits{Timeout: 100 * time.Millisecond}})
 		must(t, err)
-		if _, err := s.Run(context.Background(), "a.py", attacks()["c comps"], gpy.ScriptOptions{Check: true}); !errors.As(err, &le) {
+		if _, err := s.Run(context.Background(), "a.py", attacks()["c comps"], python.ScriptOptions{Check: true}); !errors.As(err, &le) {
 			t.Errorf("session: got %v", err)
 		}
-		if _, err := s.Run(context.Background(), "a.py", "1", gpy.ScriptOptions{}); !errors.Is(err, gpy.ErrSessionLost) {
+		if _, err := s.Run(context.Background(), "a.py", "1", python.ScriptOptions{}); !errors.Is(err, python.ErrSessionLost) {
 			t.Errorf("session after a limit: got %v", err)
 		}
 	})

@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 	"github.com/mind-vm/thinkit/sandbox"
 )
 
-func newPool(t *testing.T) *gpy.Pool {
-	p, err := gpy.NewPool(gpy.PoolConfig{MaxConcurrent: 2})
+func newPool(t *testing.T) *python.Pool {
+	p, err := python.NewPool(python.PoolConfig{MaxConcurrent: 2})
 	if err != nil {
 		t.Fatal(err)
 	}

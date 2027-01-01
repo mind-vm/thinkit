@@ -1,4 +1,4 @@
-package gpy
+package python
 
 import (
 	"context"
@@ -6,10 +6,10 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/mind-vm/gpy/internal/check"
-	"github.com/mind-vm/gpy/internal/compile"
-	"github.com/mind-vm/gpy/internal/vm"
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/internal/check"
+	"github.com/mind-vm/thinkit/python/internal/compile"
+	"github.com/mind-vm/thinkit/python/internal/vm"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 // Diagnostic is one finding of Check. Error marks problems that would most

@@ -1,4 +1,4 @@
-package gpy
+package python
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/mind-vm/gpy/internal/vm"
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/internal/vm"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 // Host is a set of functions an application offers to scripts. Host

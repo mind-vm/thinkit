@@ -1,4 +1,4 @@
-package gpy_test
+package python_test
 
 import (
 	"bufio"
@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/gpy"
-	"github.com/mind-vm/gpy/internal/wire"
+	"github.com/mind-vm/thinkit/python"
+	"github.com/mind-vm/thinkit/python/internal/wire"
 )
 
-func sharedPool(t testing.TB, processes, concurrent int) *gpy.Pool {
-	return newPool(t, gpy.PoolConfig{Isolation: gpy.InProcess, Processes: processes, MaxConcurrent: concurrent, Queue: 1000, TenantQueue: 1000})
+func sharedPool(t testing.TB, processes, concurrent int) *python.Pool {
+	return newPool(t, python.PoolConfig{Isolation: python.InProcess, Processes: processes, MaxConcurrent: concurrent, Queue: 1000, TenantQueue: 1000})
 }
 
 func TestSharedRunsTogether(t *testing.T) {
@@ -29,7 +29,7 @@ func TestSharedRunsTogether(t *testing.T) {
 	}
 	var in sync.WaitGroup
 	in.Add(n)
-	h := gpy.NewHost()
+	h := python.NewHost()
 	must(t, h.Func("def meet(x: str) -> str", func(x string) string { in.Done(); in.Wait(); return x + "!" }))
 	var wg sync.WaitGroup
 	for i := range n {
@@ -38,8 +38,8 @@ func TestSharedRunsTogether(t *testing.T) {
 			defer wg.Done()
 			id := fmt.Sprint("run", i)
 			var out strings.Builder
-			res, err := p.Run(bg, gpy.Job{Source: "assert 'seen' not in globals()\nseen = me\nfor i in range(100): print(me)\nmeet(me)",
-				RunOptions: gpy.RunOptions{Host: h, Inputs: map[string]any{"me": id}, Stdout: func(s string) { out.WriteString(s) }}})
+			res, err := p.Run(bg, python.Job{Source: "assert 'seen' not in globals()\nseen = me\nfor i in range(100): print(me)\nmeet(me)",
+				RunOptions: python.RunOptions{Host: h, Inputs: map[string]any{"me": id}, Stdout: func(s string) { out.WriteString(s) }}})
 			if err != nil || res.Value != id+"!" || out.String() != strings.Repeat(id+"\n", 100) || len(res.HostCalls) != 1 {
 				t.Errorf("%s: %v %v %d bytes", id, res.Value, err, out.Len())
 			}
@@ -55,13 +55,13 @@ func TestSharedRunsTogether(t *testing.T) {
 func TestSharedCrash(t *testing.T) {
 	p := sharedPool(t, 1, 8)
 	first := p.PIDs()
-	h := gpy.NewHost()
+	h := python.NewHost()
 	var called atomic.Int32
 	here, crash := make(chan bool, 8), make(chan bool)
 	must(t, h.Func("def book()", func() { called.Add(1) }))
 	must(t, h.Func("def wait()", func() { here <- true; <-crash }))
-	job := func(i int) gpy.Job {
-		return gpy.Job{Source: fmt.Sprintf("book()\nwait()\n%d", i), RunOptions: gpy.RunOptions{Host: h}}
+	job := func(i int) python.Job {
+		return python.Job{Source: fmt.Sprintf("book()\nwait()\n%d", i), RunOptions: python.RunOptions{Host: h}}
 	}
 	errs := make(chan error, 4)
 	for i := range 4 {
@@ -80,7 +80,7 @@ func TestSharedCrash(t *testing.T) {
 	gone(t, first)
 	close(crash)
 	for range 4 {
-		var we *gpy.WorkerError
+		var we *python.WorkerError
 		if err := <-errs; !errors.As(err, &we) {
 			t.Errorf("got %v", err)
 		}
@@ -89,7 +89,7 @@ func TestSharedCrash(t *testing.T) {
 		t.Errorf("scripts were repeated: %d calls", called.Load())
 	}
 	// Another script gets a new shared process.
-	if res, err := p.Run(bg, gpy.Job{Source: "1 + 1"}); err != nil || res.Value != int64(2) {
+	if res, err := p.Run(bg, python.Job{Source: "1 + 1"}); err != nil || res.Value != int64(2) {
 		t.Fatal(res.Value, err)
 	}
 	if n := len(p.PIDs()); n != 1 {
@@ -117,8 +117,8 @@ func TestSharedLimitsConcernOne(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for ctx.Err() == nil {
-				_, err := p.Run(bg, gpy.Job{Source: src, RunOptions: gpy.RunOptions{Limits: gpy.Limits{Memory: 32 << 20, ExecTime: 100 * time.Millisecond, Steps: gpy.Unlimited}}})
-				if err == nil || errors.As(err, new(*gpy.WorkerError)) || errors.As(err, new(*gpy.InternalError)) {
+				_, err := p.Run(bg, python.Job{Source: src, RunOptions: python.RunOptions{Limits: python.Limits{Memory: 32 << 20, ExecTime: 100 * time.Millisecond, Steps: python.Unlimited}}})
+				if err == nil || errors.As(err, new(*python.WorkerError)) || errors.As(err, new(*python.InternalError)) {
 					t.Errorf("%.20q: %v", src, err)
 					return
 				}
@@ -126,7 +126,7 @@ func TestSharedLimitsConcernOne(t *testing.T) {
 		}()
 	}
 	for i := range 100 {
-		if res, err := p.Run(bg, gpy.Job{Source: "sum(range(1000)) + n", RunOptions: gpy.RunOptions{Inputs: map[string]any{"n": i}}}); err != nil || res.Value != int64(499500+i) {
+		if res, err := p.Run(bg, python.Job{Source: "sum(range(1000)) + n", RunOptions: python.RunOptions{Inputs: map[string]any{"n": i}}}); err != nil || res.Value != int64(499500+i) {
 			t.Fatal(res.Value, err)
 		}
 	}
@@ -180,10 +180,10 @@ func evilShared() {
 }
 
 func TestSharedEvilProcess(t *testing.T) {
-	setup := func(t *testing.T) (p *gpy.Pool, run func(src string) error) {
-		p = newPool(t, gpy.PoolConfig{Isolation: gpy.InProcess, Processes: 1, MaxConcurrent: 4, Command: []string{os.Args[0], "evil-worker", "hang"}})
+	setup := func(t *testing.T) (p *python.Pool, run func(src string) error) {
+		p = newPool(t, python.PoolConfig{Isolation: python.InProcess, Processes: 1, MaxConcurrent: 4, Command: []string{os.Args[0], "evil-worker", "hang"}})
 		return p, func(src string) error {
-			_, err := p.Run(bg, gpy.Job{Source: src, RunOptions: gpy.RunOptions{Limits: gpy.Limits{Timeout: 3 * time.Second}}})
+			_, err := p.Run(bg, python.Job{Source: src, RunOptions: python.RunOptions{Limits: python.Limits{Timeout: 3 * time.Second}}})
 			return err
 		}
 	}
@@ -191,7 +191,7 @@ func TestSharedEvilProcess(t *testing.T) {
 		t.Run(src, func(t *testing.T) {
 			t.Parallel()
 			_, run := setup(t)
-			var we *gpy.WorkerError
+			var we *python.WorkerError
 			if err := run(src); !errors.As(err, &we) || !strings.Contains(err.Error(), want) {
 				t.Errorf("got %v", err)
 			} else if src == "panic" && !strings.Contains(we.Stderr, "interpreter bug") {
@@ -223,7 +223,7 @@ func TestSharedEvilProcess(t *testing.T) {
 			if src == "stuck" {
 				time.Sleep(100 * time.Millisecond)
 			}
-			var le *gpy.LimitError
+			var le *python.LimitError
 			if err := run(src); !errors.As(err, &le) || string(le.Kind) != kind {
 				t.Errorf("got %v", err)
 			}
@@ -249,7 +249,7 @@ func TestSharedSlowOutput(t *testing.T) {
 	var got int
 	go func() {
 		first := true
-		_, err := p.Run(bg, gpy.Job{Source: "for i in range(60000): print('x')", RunOptions: gpy.RunOptions{Stdout: func(s string) {
+		_, err := p.Run(bg, python.Job{Source: "for i in range(60000): print('x')", RunOptions: python.RunOptions{Stdout: func(s string) {
 			got += len(s)
 			if first {
 				first = false
@@ -261,7 +261,7 @@ func TestSharedSlowOutput(t *testing.T) {
 	}()
 	<-started
 	for range 20 {
-		if _, err := p.Run(bg, gpy.Job{Source: "1"}); err != nil {
+		if _, err := p.Run(bg, python.Job{Source: "1"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -272,13 +272,13 @@ func TestSharedSlowOutput(t *testing.T) {
 }
 
 func TestSharedReplacesOldProcesses(t *testing.T) {
-	p := newPool(t, gpy.PoolConfig{Isolation: gpy.InProcess, Processes: 1, MaxConcurrent: 4, MaxRuns: 10, Queue: 100, TenantQueue: 100})
+	p := newPool(t, python.PoolConfig{Isolation: python.InProcess, Processes: 1, MaxConcurrent: 4, MaxRuns: 10, Queue: 100, TenantQueue: 100})
 	var wg sync.WaitGroup
 	for range 60 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := p.Run(bg, gpy.Job{Source: "1"}); err != nil {
+			if _, err := p.Run(bg, python.Job{Source: "1"}); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -291,13 +291,13 @@ func TestSharedReplacesOldProcesses(t *testing.T) {
 }
 
 func TestSharedConfig(t *testing.T) {
-	for _, cfg := range []gpy.PoolConfig{{Processes: 2}, {Isolation: gpy.InProcess, Processes: -1}} {
-		if p, err := gpy.NewPool(cfg); err == nil {
+	for _, cfg := range []python.PoolConfig{{Processes: 2}, {Isolation: python.InProcess, Processes: -1}} {
+		if p, err := python.NewPool(cfg); err == nil {
 			p.Close(bg)
 			t.Errorf("%+v was accepted", cfg)
 		}
 	}
-	if p := newPool(t, gpy.PoolConfig{Isolation: gpy.InProcess}); os.Getenv("GPY_TEST_PROCESSES") == "" && len(p.PIDs()) != 0 {
+	if p := newPool(t, python.PoolConfig{Isolation: python.InProcess}); os.Getenv("GPY_TEST_PROCESSES") == "" && len(p.PIDs()) != 0 {
 		t.Error("processes without being asked for")
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mind-vm/gpy/internal/compile"
+	"github.com/mind-vm/thinkit/python/internal/compile"
 )
 
 func newBuiltinClass(name, module string, base *Class) *Class {

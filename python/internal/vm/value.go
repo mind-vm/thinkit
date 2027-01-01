@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/mind-vm/gpy/internal/compile"
+	"github.com/mind-vm/thinkit/python/internal/compile"
 )
 
 // Value is a Python value. None, bool, int (64 bit) and float are stored

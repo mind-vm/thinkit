@@ -1,4 +1,4 @@
-package gpy
+package python
 
 // The system call filter of Linux workers. It is built here for every
 // platform so that tests can check it for both architectures.

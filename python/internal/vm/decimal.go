@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 // The decimal module: Python objects around the arithmetic in decnum.go.

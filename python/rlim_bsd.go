@@ -1,6 +1,6 @@
 //go:build freebsd || dragonfly
 
-package gpy
+package python
 
 import "syscall"
 

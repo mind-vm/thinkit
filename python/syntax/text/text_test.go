@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 // dump writes a syntax tree without the positions.

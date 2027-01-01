@@ -23,7 +23,7 @@ import (
 	"time"
 
 	"github.com/mind-vm/goja"
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 	"github.com/mind-vm/thinkit/sandbox"
 )
 
@@ -51,10 +51,10 @@ type Func struct {
 // Config configures a Runner.
 type Config struct {
 	// Pool runs the scripts, in worker processes or in this process.
-	Pool *gpy.Pool
+	Pool *python.Pool
 	// Tenant is passed to the pool for its limits per tenant.
 	Tenant string
-	Limits gpy.Limits
+	Limits python.Limits
 	// Funcs are the pack functions scripts may use. Others cannot be reached.
 	Funcs []Func
 	// Files gives scripts open(), os and pathlib for the files of
@@ -75,7 +75,7 @@ type Config struct {
 type Runner struct {
 	cfg  Config
 	sb   *sandbox.Sandbox
-	host *gpy.Host
+	host *python.Host
 	call goja.Callable // calls a function from JavaScript, see New
 	run  *run
 	// names turns the names in an error of a pack into the ones of Python.
@@ -99,7 +99,7 @@ func New(sb *sandbox.Sandbox, cfg Config) (*Runner, error) {
 	if cfg.Pool == nil {
 		return nil, errors.New("thinkit: Pool is required")
 	}
-	r := &Runner{cfg: cfg, sb: sb, host: gpy.NewHost()}
+	r := &Runner{cfg: cfg, sb: sb, host: python.NewHost()}
 	rt := sb.Runtime()
 	// A halted sandbox is only noticed by running JavaScript code: goja then
 	// stops with an interrupt, before the next instruction.
@@ -194,7 +194,7 @@ func splitName(name string) (module, fn string) {
 func paramCount(signature string) (int, error) {
 	var err error
 	for n := range 17 {
-		if err = gpy.NewHost().Func(signature, variadic(n, nil)); err == nil {
+		if err = python.NewHost().Func(signature, variadic(n, nil)); err == nil {
 			return n, nil
 		}
 	}
@@ -208,8 +208,8 @@ var (
 )
 
 // Declare adds a function to a host by its signature only. It cannot be
-// called; it is there for gpy.Check, which needs no sandbox.
-func Declare(h *gpy.Host, f Func) error {
+// called; it is there for python.Check, which needs no sandbox.
+func Declare(h *python.Host, f Func) error {
 	n, err := paramCount(f.Signature)
 	if err != nil {
 		return err
@@ -286,7 +286,7 @@ func (r *Runner) invoke(ctx context.Context, fn goja.Value, args []any) (any, er
 	// The runtime sees only this call, so it is told where the script made
 	// it: positions in modules, which are not the author's, are left out.
 	sites := []sandbox.Pos{}
-	for _, s := range gpy.CallSites(ctx) {
+	for _, s := range python.CallSites(ctx) {
 		if s.File == r.run.name {
 			sites = append(sites, sandbox.Pos{Line: s.Line, Col: s.Col})
 		}
@@ -304,7 +304,7 @@ func (r *Runner) invoke(ctx context.Context, fn goja.Value, args []any) (any, er
 	}
 	r.readClock()
 	if err != nil {
-		return nil, gpy.Raise("RuntimeError", "%s", r.translate(message(err)))
+		return nil, python.Raise("RuntimeError", "%s", r.translate(message(err)))
 	}
 	if goja.IsUndefined(v) || goja.IsNull(v) {
 		return nil, nil
@@ -375,13 +375,13 @@ func toJS(v any) (any, error) {
 	switch v := v.(type) {
 	case int64:
 		if v > 1<<53 || v < -1<<53 {
-			return nil, gpy.Raise("OverflowError", "integer %d is too large for this function; pass it as text", v)
+			return nil, python.Raise("OverflowError", "integer %d is too large for this function; pass it as text", v)
 		}
 	case *big.Int:
-		return nil, gpy.Raise("OverflowError", "integer is too large for this function; pass it as text")
+		return nil, python.Raise("OverflowError", "integer is too large for this function; pass it as text")
 	case float64:
 		if math.IsNaN(v) || math.IsInf(v, 0) {
-			return nil, gpy.Raise("ValueError", "nan and inf cannot be passed to this function")
+			return nil, python.Raise("ValueError", "nan and inf cannot be passed to this function")
 		}
 	case []byte:
 		return base64.StdEncoding.EncodeToString(v), nil
@@ -427,12 +427,12 @@ type Options struct {
 	Vars []byte
 }
 
-// Run checks and executes a script. The error is a *gpy.CheckError or
-// *gpy.ScriptError the model can act on, a *sandbox.Suspension if a call waits
+// Run checks and executes a script. The error is a *python.CheckError or
+// *python.ScriptError the model can act on, a *sandbox.Suspension if a call waits
 // for something, or another error of the sandbox or the pool. After a
 // suspension, pass the answers with Sandbox.SetResolutions and run the same
 // script again.
-func (r *Runner) Run(ctx context.Context, name, src string, opt Options) (*gpy.Result, error) {
+func (r *Runner) Run(ctx context.Context, name, src string, opt Options) (*python.Result, error) {
 	res, _, err := r.execute(ctx, name, src, opt, false)
 	return res, err
 }
@@ -440,13 +440,13 @@ func (r *Runner) Run(ctx context.Context, name, src string, opt Options) (*gpy.R
 // execute runs a script. In a turn of the agent loop the sandbox decides the
 // clock and the seed, which it stores for a script that runs again, and takes
 // the output as its log.
-func (r *Runner) execute(ctx context.Context, name, src string, opt Options, turn bool) (*gpy.Result, string, error) {
+func (r *Runner) execute(ctx context.Context, name, src string, opt Options, turn bool) (*python.Result, string, error) {
 	if opt.Now.IsZero() {
 		opt.Now = time.Now()
 	}
 	pyCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	res := &gpy.Result{Vars: opt.Vars}
+	res := &python.Result{Vars: opt.Vars}
 	var err error
 	ran := false
 	r.run = &run{name: name, cancel: cancel, turn: turn, now: opt.Now}
@@ -459,7 +459,7 @@ func (r *Runner) execute(ctx context.Context, name, src string, opt Options, tur
 		}
 		spanCtx, end := traceRun(pyCtx, name)
 		defer func() { end(res, err, r.run.halted) }()
-		res, err = r.cfg.Pool.Run(spanCtx, gpy.Job{Tenant: r.cfg.Tenant, Name: name, Source: src, Check: true, RunOptions: gpy.RunOptions{
+		res, err = r.cfg.Pool.Run(spanCtx, python.Job{Tenant: r.cfg.Tenant, Name: name, Source: src, Check: true, RunOptions: python.RunOptions{
 			Limits: r.cfg.Limits, Inputs: opt.Inputs, Keep: opt.Keep, Vars: opt.Vars, Host: r.host, Seed: &opt.Seed, Now: func() time.Time { return r.run.now }}})
 		if r.run.halted != nil {
 			panic(r.run.halted) // continue to stop the sandbox
@@ -481,7 +481,7 @@ func (r *Runner) execute(ctx context.Context, name, src string, opt Options, tur
 // RunTurn is Run for one turn of the agent loop: the sandbox decides the clock
 // and the seed, which it stores for a script that runs again, and what the
 // script prints is its log.
-func (r *Runner) RunTurn(ctx context.Context, name, src string, opt Options) (*gpy.Result, string, error) {
+func (r *Runner) RunTurn(ctx context.Context, name, src string, opt Options) (*python.Result, string, error) {
 	return r.execute(ctx, name, src, opt, true)
 }
 

@@ -11,7 +11,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 	"github.com/mind-vm/thinkit/sandbox"
 )
 
@@ -19,7 +19,7 @@ func TestTracing(t *testing.T) {
 	pool := newPool(t)
 	run := func(script string, traced bool) (gpyRun *tracetest.SpanStub, calls []tracetest.SpanStub, all string) {
 		t.Helper()
-		l, err := NewLanguage(Config{Pool: pool, Limits: gpy.Limits{Steps: 1_000_000}, Funcs: []Func{
+		l, err := NewLanguage(Config{Pool: pool, Limits: python.Limits{Steps: 1_000_000}, Funcs: []Func{
 			{Name: "shop.price", Signature: "def price(name: str) -> int"},
 			{Name: "shop.wait", Signature: "def wait() -> int"},
 		}})

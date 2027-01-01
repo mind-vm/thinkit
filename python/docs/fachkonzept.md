@@ -179,9 +179,9 @@ Wie bei Go steckt die ganze Toolchain in einem Binary. Weitere Programme muss ni
 | Befehl | Aufgabe | Bibliothek |
 |---|---|---|
 | `gpy run` | Skript oder `.gpyc` ausführen, mit Limits | `Program.Run` |
-| `gpy check` | Syntax, Lint und Typen prüfen, auch als JSON | `gpy.Check` |
-| `gpy build` | Skript und lokale Module zu einer `.gpyc`-Datei kompilieren | `gpy.Compile`, `Program.Marshal` |
-| `gpy test` | `test_*.py` finden und jede Testfunktion in eigener Sandbox ausführen | `gpy.Test` |
+| `gpy check` | Syntax, Lint und Typen prüfen, auch als JSON | `python.Check` |
+| `gpy build` | Skript und lokale Module zu einer `.gpyc`-Datei kompilieren | `python.Compile`, `Program.Marshal` |
+| `gpy test` | `test_*.py` finden und jede Testfunktion in eigener Sandbox ausführen | `python.Test` |
 | `gpy fmt` | Quelltext einheitlich formatieren | später |
 | `gpy doc` | Module, Funktionen und Host-Signaturen anzeigen | später |
 | `gpy mod` | gemeinsam genutzte Module versioniert einbinden (nur geprüfte gpy-Module, kein PyPI) | später |
@@ -202,21 +202,21 @@ Eigene Exit-Codes unterscheiden Skriptfehler, Prüffehler und erreichte Limits. 
 Skizze, noch nicht implementiert:
 
 ```go
-prog, diags, err := gpy.Compile("report.py", src, gpy.CompileOptions{
+prog, diags, err := python.Compile("report.py", src, python.CompileOptions{
     Modules: moduleFS,
     Host:    tools, // Signaturen für die Typprüfung
 })
 
-pool, err := gpy.NewPool(gpy.PoolConfig{
-    Isolation:     gpy.WorkerProcess, // oder gpy.InProcess
+pool, err := python.NewPool(python.PoolConfig{
+    Isolation:     python.WorkerProcess, // oder python.InProcess
     MaxConcurrent: 32,
     MemoryBudget:  4 << 30,           // Summe über alle Läufe
 })
 
-res, err := pool.Run(ctx, prog, gpy.RunOptions{
+res, err := pool.Run(ctx, prog, python.RunOptions{
     Tenant: "kunde-42",
     Inputs: map[string]any{"order_id": 4711},
-    Limits: gpy.Limits{Memory: 64 << 20, Steps: 50_000_000, ExecTime: 2 * time.Second},
+    Limits: python.Limits{Memory: 64 << 20, Steps: 50_000_000, ExecTime: 2 * time.Second},
 })
 // res.Value, res.Output, res.HostCalls, res.Usage
 ```

@@ -1,4 +1,4 @@
-package gpy
+package python
 
 import (
 	"runtime"

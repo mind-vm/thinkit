@@ -23,8 +23,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mind-vm/gpy"
 	"github.com/mind-vm/thinkit/bench"
+	"github.com/mind-vm/thinkit/python"
 )
 
 type message struct {
@@ -109,7 +109,7 @@ type client struct {
 	tokens   *budget
 	pace     <-chan time.Time // one request per tick
 	agent    bool             // see runAgent
-	pool     *gpy.Pool
+	pool     *python.Pool
 }
 
 const (
@@ -247,7 +247,7 @@ func (c client) run(ctx context.Context, l language, model string, d *bench.Data
 }
 
 func main() {
-	gpy.WorkerMain()
+	python.WorkerMain()
 	models := flag.String("models", "glm-5.3-flash,deepseek-v4-flash-0731,deepseek-v4.1-flash", "models, separated by commas")
 	url := flag.String("url", "https://api.melious.ai/v1", "OpenAI-compatible endpoint")
 	reps := flag.Int("reps", 2, "repetitions, each with data of its own")
@@ -310,7 +310,7 @@ func test(models []string, url, file string, reps, limit, parallel, rpm int, age
 		if key == "" {
 			return errors.New("MELIOUS_API_KEY is not set")
 		}
-		pool, err := gpy.NewPool(gpy.PoolConfig{MaxConcurrent: parallel, MemoryBudget: int64(parallel) * 256 << 20})
+		pool, err := python.NewPool(python.PoolConfig{MaxConcurrent: parallel, MemoryBudget: int64(parallel) * 256 << 20})
 		if err != nil {
 			return err
 		}
@@ -328,7 +328,7 @@ func test(models []string, url, file string, reps, limit, parallel, rpm int, age
 			}
 			c.tokens.used += r.Prompt + r.Output
 		}
-		langs := []language{javascript(), python(pool, false)}
+		langs := []language{javascript(), pythonWith(pool, false)}
 		var wg sync.WaitGroup
 		var mu sync.Mutex
 		slots := make(chan struct{}, parallel)

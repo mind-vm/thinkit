@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/gpy"
-	"github.com/mind-vm/gpy/adapters/thinkit"
 	"github.com/mind-vm/thinkit/agentloop"
 	"github.com/mind-vm/thinkit/agentloopmem"
 	"github.com/mind-vm/thinkit/bench"
 	"github.com/mind-vm/thinkit/llm"
+	"github.com/mind-vm/thinkit/python"
+	"github.com/mind-vm/thinkit/python/adapters/thinkit"
 	"github.com/mind-vm/thinkit/sandbox"
 )
 
@@ -148,7 +148,7 @@ func init() {
 		}
 		if l.name == "python" {
 			if cfg.Language, err = thinkit.NewLanguage(thinkit.Config{Pool: c.pool, Funcs: pythonFuncs,
-				Limits: gpy.Limits{Memory: 256 << 20, Steps: gpy.Unlimited, ExecTime: 30 * time.Second, Output: 4 << 20, HostCalls: gpy.Unlimited, Exchange: 64 << 20}}); err != nil {
+				Limits: python.Limits{Memory: 256 << 20, Steps: python.Unlimited, ExecTime: 30 * time.Second, Output: 4 << 20, HostCalls: python.Unlimited, Exchange: 64 << 20}}); err != nil {
 				return fail(err)
 			}
 		}

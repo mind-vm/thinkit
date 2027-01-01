@@ -1,4 +1,4 @@
-package gpy_test
+package python_test
 
 import (
 	"os"
@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 )
 
 // probe restricts itself like a worker and then tries something forbidden.
 func probe(what string) {
-	if !gpy.HardenWorker() {
+	if !python.HardenWorker() {
 		os.Stdout.WriteString("no filter")
 		return
 	}
@@ -72,7 +72,7 @@ func TestHardening(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", what, got, want)
 		}
 	}
-	p := newPool(t, gpy.PoolConfig{RequireSeccomp: true})
+	p := newPool(t, python.PoolConfig{RequireSeccomp: true})
 	if !p.Stats().Filtered {
 		t.Error("filter is not active")
 	}

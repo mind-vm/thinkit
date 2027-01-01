@@ -1,4 +1,4 @@
-package gpy_test
+package python_test
 
 import "os"
 

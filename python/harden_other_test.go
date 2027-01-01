@@ -1,5 +1,5 @@
 //go:build !linux
 
-package gpy_test
+package python_test
 
 func probe(string) {}

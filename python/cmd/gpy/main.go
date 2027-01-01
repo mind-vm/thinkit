@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 )
 
 // version is that of the module, or "(devel)" without a tag.
@@ -55,7 +55,7 @@ Exit codes: 0 ok, 1 script error, 2 check or syntax error, 3 limit exceeded.
 `
 
 func main() {
-	gpy.WorkerMain() // allows pools to use this command as worker
+	python.WorkerMain() // allows pools to use this command as worker
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	code := command(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
 	stop()
@@ -167,7 +167,7 @@ type limitFlags struct {
 }
 
 func (l *limitFlags) add(f *flag.FlagSet) {
-	d := gpy.DefaultLimits
+	d := python.DefaultLimits
 	l.memory, l.output = size(d.Memory), size(d.Output)
 	f.Var(&l.memory, "max-memory", "memory the script may hold, e.g. 64MB")
 	f.Var(&l.output, "max-output", "text the script may print")
@@ -178,14 +178,14 @@ func (l *limitFlags) add(f *flag.FlagSet) {
 	f.StringVar(&l.modules, "modules", "", "directory with local modules (default: directory of the script)")
 }
 
-func (l *limitFlags) limits() gpy.Limits {
+func (l *limitFlags) limits() python.Limits {
 	u := func(n int64) int64 {
 		if n <= 0 {
-			return gpy.Unlimited
+			return python.Unlimited
 		}
 		return n
 	}
-	return gpy.Limits{Memory: int64(l.memory), Output: int(l.output), Steps: u(l.steps), ExecTime: time.Duration(u(int64(l.exec))),
+	return python.Limits{Memory: int64(l.memory), Output: int(l.output), Steps: u(l.steps), ExecTime: time.Duration(u(int64(l.exec))),
 		Timeout: time.Duration(u(int64(l.timeout))), Depth: l.depth}
 }
 
@@ -210,10 +210,10 @@ func (a *app) read(name string) (string, error) {
 
 func (a *app) fail(err error) int {
 	var (
-		se *gpy.ScriptError
-		le *gpy.LimitError
-		sy *gpy.SyntaxError
-		ie *gpy.InternalError
+		se *python.ScriptError
+		le *python.LimitError
+		sy *python.SyntaxError
+		ie *python.InternalError
 	)
 	switch {
 	case errors.As(err, &se):
@@ -258,9 +258,9 @@ func (a *app) run(args []string) int {
 	if err != nil {
 		return a.fail(err)
 	}
-	var p *gpy.Program
+	var p *python.Program
 	if strings.HasSuffix(rest[0], ".gpyc") {
-		p, err = gpy.Load([]byte(src))
+		p, err = python.Load([]byte(src))
 	} else {
 		mods := moduleFS(l.modules, rest[0])
 		if !*noCheck {
@@ -269,7 +269,7 @@ func (a *app) run(args []string) int {
 				names = append(names, n)
 			}
 			bad := false
-			for _, d := range gpy.Check(rest[0], src, gpy.CheckOptions{Modules: mods, Inputs: names}) {
+			for _, d := range python.Check(rest[0], src, python.CheckOptions{Modules: mods, Inputs: names}) {
 				if d.Error {
 					fmt.Fprintln(a.err, d)
 					bad = true
@@ -279,12 +279,12 @@ func (a *app) run(args []string) int {
 				return exitCheck
 			}
 		}
-		p, err = gpy.Compile(rest[0], src, gpy.CompileOptions{Modules: mods})
+		p, err = python.Compile(rest[0], src, python.CompileOptions{Modules: mods})
 	}
 	if err != nil {
 		return a.fail(err)
 	}
-	opt := gpy.RunOptions{Limits: l.limits(), Inputs: in, Sleep: *sleep}
+	opt := python.RunOptions{Limits: l.limits(), Inputs: in, Sleep: *sleep}
 	if !*asJSON {
 		opt.Stdout = func(s string) { io.WriteString(a.out, s) }
 	}
@@ -346,17 +346,17 @@ func (a *app) check(args []string) int {
 	if err != nil {
 		return a.fail(err)
 	}
-	all := []gpy.Diagnostic{}
+	all := []python.Diagnostic{}
 	for _, n := range files {
 		src, err := a.read(n)
 		if err != nil {
 			return a.fail(err)
 		}
-		opt := gpy.CheckOptions{Modules: moduleFS(*modules, n)}
+		opt := python.CheckOptions{Modules: moduleFS(*modules, n)}
 		if *names != "" {
 			opt.Inputs = strings.Split(*names, ",")
 		}
-		all = append(all, gpy.Check(n, src, opt)...)
+		all = append(all, python.Check(n, src, opt)...)
 	}
 	if *asJSON {
 		e := json.NewEncoder(a.out)
@@ -421,7 +421,7 @@ func (a *app) build(args []string) int {
 	if err != nil {
 		return a.fail(err)
 	}
-	p, err := gpy.Compile(rest[0], src, gpy.CompileOptions{Modules: moduleFS(*modules, rest[0])})
+	p, err := python.Compile(rest[0], src, python.CompileOptions{Modules: moduleFS(*modules, rest[0])})
 	if err != nil {
 		return a.fail(err)
 	}
@@ -456,11 +456,11 @@ func (a *app) test(args []string) int {
 		} else if !st.IsDir() {
 			dir, at = filepath.Dir(p), filepath.Base(p)
 		}
-		opt := gpy.CompileOptions{}
+		opt := python.CompileOptions{}
 		if l.modules != "" {
 			opt.Modules = os.DirFS(l.modules)
 		}
-		err := gpy.Test(a.ctx, os.DirFS(dir), at, opt, gpy.RunOptions{Limits: l.limits()}, func(r gpy.TestResult) {
+		err := python.Test(a.ctx, os.DirFS(dir), at, opt, python.RunOptions{Limits: l.limits()}, func(r python.TestResult) {
 			if *pattern != "" && !strings.Contains(r.Name, *pattern) {
 				return
 			}
@@ -474,7 +474,7 @@ func (a *app) test(args []string) int {
 			}
 			failed++
 			fmt.Fprintf(a.out, "FAIL  %s\n%s", name, r.Output)
-			var se *gpy.ScriptError
+			var se *python.ScriptError
 			if errors.As(r.Err, &se) {
 				fmt.Fprintln(a.out, se.Format())
 			} else {

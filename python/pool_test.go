@@ -1,4 +1,4 @@
-package gpy_test
+package python_test
 
 import (
 	"bufio"
@@ -18,8 +18,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/mind-vm/gpy"
-	"github.com/mind-vm/gpy/internal/wire"
+	"github.com/mind-vm/thinkit/python"
+	"github.com/mind-vm/thinkit/python/internal/wire"
 )
 
 func TestMain(m *testing.M) {
@@ -34,7 +34,7 @@ func TestMain(m *testing.M) {
 		probe(os.Args[2])
 		return
 	}
-	gpy.WorkerMain()
+	python.WorkerMain()
 	if os.Getenv("GPY_TEST_APP") == "1" {
 		loopingApp()
 		return
@@ -44,13 +44,13 @@ func TestMain(m *testing.M) {
 
 var bg = context.Background()
 
-func newPool(t testing.TB, cfg gpy.PoolConfig) *gpy.Pool {
+func newPool(t testing.TB, cfg python.PoolConfig) *python.Pool {
 	t.Helper()
 	// All tests of pools in this process also pass with shared processes.
-	if n, _ := strconv.Atoi(os.Getenv("GPY_TEST_PROCESSES")); n > 0 && cfg.Isolation == gpy.InProcess && cfg.Processes == 0 {
+	if n, _ := strconv.Atoi(os.Getenv("GPY_TEST_PROCESSES")); n > 0 && cfg.Isolation == python.InProcess && cfg.Processes == 0 {
 		cfg.Processes = n
 	}
-	p, err := gpy.NewPool(cfg)
+	p, err := python.NewPool(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,9 +92,9 @@ func gone(t testing.TB, pids []int) {
 	}
 }
 
-func both(t *testing.T, f func(t *testing.T, iso gpy.Isolation)) {
-	t.Run("worker", func(t *testing.T) { f(t, gpy.WorkerProcess) })
-	t.Run("in process", func(t *testing.T) { f(t, gpy.InProcess) })
+func both(t *testing.T, f func(t *testing.T, iso python.Isolation)) {
+	t.Run("worker", func(t *testing.T) { f(t, python.WorkerProcess) })
+	t.Run("in process", func(t *testing.T) { f(t, python.InProcess) })
 }
 
 func waitFor(t testing.TB, what string, ok func() bool) {
@@ -108,13 +108,13 @@ func waitFor(t testing.TB, what string, ok func() bool) {
 
 // Runs in a worker must look the same as runs in the application.
 func TestPoolRun(t *testing.T) {
-	both(t, func(t *testing.T, iso gpy.Isolation) {
+	both(t, func(t *testing.T, iso python.Isolation) {
 		type task struct {
 			ID   int    `json:"id"`
 			Name string `json:"name"`
 		}
 		type tenantKey struct{}
-		h := gpy.NewHost()
+		h := python.NewHost()
 		for sig, f := range map[string]any{
 			"def tasks(done: bool = False) -> list": func(ctx context.Context, done bool) []task {
 				return []task{{1, ctx.Value(tenantKey{}).(string)}, {2, fmt.Sprint(done)}}
@@ -122,7 +122,7 @@ func TestPoolRun(t *testing.T) {
 			"def fail(kind: str)": func(kind string) error {
 				switch kind {
 				case "raise":
-					return gpy.Raise("KeyError", "nope")
+					return python.Raise("KeyError", "nope")
 				case "panic":
 					panic("secret")
 				}
@@ -137,11 +137,11 @@ func TestPoolRun(t *testing.T) {
 		if err := h.ModuleFunc("crm", "def add(a: int, b: int) -> int", func(a, b int) int { return a + b }); err != nil {
 			t.Fatal(err)
 		}
-		p := newPool(t, gpy.PoolConfig{Isolation: iso, Modules: fstest.MapFS{"lib.py": {Data: []byte("def twice(x): return 2 * x")}, "x.txt": {Data: []byte("no")}}})
+		p := newPool(t, python.PoolConfig{Isolation: iso, Modules: fstest.MapFS{"lib.py": {Data: []byte("def twice(x): return 2 * x")}, "x.txt": {Data: []byte("no")}}})
 		ctx := context.WithValue(bg, tenantKey{}, "acme")
 		now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 		seed := uint64(1 << 63)
-		job := gpy.Job{Tenant: "acme", Name: "a.py", Check: true, RunOptions: gpy.RunOptions{Host: h, Now: func() time.Time { return now }, Seed: &seed,
+		job := python.Job{Tenant: "acme", Name: "a.py", Check: true, RunOptions: python.RunOptions{Host: h, Now: func() time.Time { return now }, Seed: &seed,
 			Inputs: map[string]any{"n": 21, "d": map[string]any{"b": 1, "a": []int{1, 2}}}}}
 
 		job.Source = `
@@ -173,7 +173,7 @@ except TypeError:
 			!reflect.DeepEqual(res.HostCalls[4].Kwargs, map[string]any{"b": int64(2)}) || res.HostCalls[1].Err == nil {
 			t.Errorf("result %+v", res)
 		}
-		if res.Usage.Steps == 0 || res.Usage.PeakMemory == 0 || res.Usage.ExecTime <= 0 || iso == gpy.WorkerProcess && res.Usage.CPUTime <= 0 {
+		if res.Usage.Steps == 0 || res.Usage.PeakMemory == 0 || res.Usage.ExecTime <= 0 || iso == python.WorkerProcess && res.Usage.CPUTime <= 0 {
 			t.Errorf("usage %+v", res.Usage)
 		}
 
@@ -181,12 +181,12 @@ except TypeError:
 		job.Check = false
 		for src, check := range map[string]func(error) bool{
 			"def f():\n  raise ValueError('ü')\nf()": func(err error) bool {
-				var e *gpy.ScriptError
+				var e *python.ScriptError
 				return errors.As(err, &e) && e.Type == "ValueError" && e.Message == "ü" && len(e.Traceback) == 2 && e.Traceback[1].Line == 2
 			},
-			"x = (": func(err error) bool { var e *gpy.SyntaxError; return errors.As(err, &e) && e.File == "a.py" },
+			"x = (": func(err error) bool { var e *python.SyntaxError; return errors.As(err, &e) && e.File == "a.py" },
 			"while True: pass": func(err error) bool {
-				var e *gpy.LimitError
+				var e *python.LimitError
 				return errors.As(err, &e) && e.Kind == "steps" && e.Limit == 100000
 			},
 			"import sys\nsys.exit(0)": func(err error) bool { return err == nil },
@@ -197,7 +197,7 @@ except TypeError:
 			}
 		}
 		job.Source, job.Check = "tasks(1, 2, 3)\nunknown", true
-		var ce *gpy.CheckError
+		var ce *python.CheckError
 		if _, err := p.Run(ctx, job); !errors.As(err, &ce) || len(ce.Diagnostics) < 2 {
 			t.Errorf("check: %v", err)
 		}
@@ -212,13 +212,13 @@ except TypeError:
 		}
 
 		// Programs, streaming.
-		prog, err := gpy.Compile("p.py", "print(n)\nprint('x')\nn + 1", gpy.CompileOptions{})
+		prog, err := python.Compile("p.py", "print(n)\nprint('x')\nn + 1", python.CompileOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		for n := range 3 {
 			var out strings.Builder
-			res, err := p.Run(ctx, gpy.Job{Program: prog, RunOptions: gpy.RunOptions{Inputs: map[string]any{"n": n}, Stdout: func(s string) { out.WriteString(s) }}})
+			res, err := p.Run(ctx, python.Job{Program: prog, RunOptions: python.RunOptions{Inputs: map[string]any{"n": n}, Stdout: func(s string) { out.WriteString(s) }}})
 			if err != nil || res.Value != int64(n+1) || out.String() != fmt.Sprintf("%d\nx\n", n) || res.Output != "" {
 				t.Errorf("program: %+v %v %q", res, err, out.String())
 			}
@@ -228,15 +228,15 @@ except TypeError:
 
 func TestPoolHostile(t *testing.T) {
 	var infos atomic.Int64
-	p := newPool(t, gpy.PoolConfig{MaxConcurrent: 4, Queue: 1000, TenantQueue: 1000, OnRun: func(gpy.RunInfo) { infos.Add(1) }})
+	p := newPool(t, python.PoolConfig{MaxConcurrent: 4, Queue: 1000, TenantQueue: 1000, OnRun: func(python.RunInfo) { infos.Add(1) }})
 	pid := os.Getpid()
 	var wg sync.WaitGroup
 	for name, c := range hostileScripts {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := p.Run(bg, gpy.Job{Tenant: name, Name: "test.py", Source: c.src,
-				RunOptions: gpy.RunOptions{Limits: gpy.Limits{ExecTime: slower * time.Second, Memory: 32 << 20, Steps: gpy.Unlimited}}})
+			_, err := p.Run(bg, python.Job{Tenant: name, Name: "test.py", Source: c.src,
+				RunOptions: python.RunOptions{Limits: python.Limits{ExecTime: slower * time.Second, Memory: 32 << 20, Steps: python.Unlimited}}})
 			t.Run(name, func(t *testing.T) { verdict(t, err, c.want) })
 		}()
 	}
@@ -249,29 +249,29 @@ func TestPoolHostile(t *testing.T) {
 }
 
 func TestPoolCancel(t *testing.T) {
-	both(t, func(t *testing.T, iso gpy.Isolation) {
-		p := newPool(t, gpy.PoolConfig{Isolation: iso})
+	both(t, func(t *testing.T, iso python.Isolation) {
+		p := newPool(t, python.PoolConfig{Isolation: iso})
 		workers := len(p.PIDs())
-		unlimited := gpy.Limits{Steps: gpy.Unlimited, ExecTime: gpy.Unlimited}
+		unlimited := python.Limits{Steps: python.Unlimited, ExecTime: python.Unlimited}
 		for range 5 {
 			ctx, cancel := context.WithTimeout(bg, 50*time.Millisecond)
 			start := time.Now()
-			_, err := p.Run(ctx, gpy.Job{Source: "while True: pass", RunOptions: gpy.RunOptions{Limits: unlimited}})
+			_, err := p.Run(ctx, python.Job{Source: "while True: pass", RunOptions: python.RunOptions{Limits: unlimited}})
 			cancel()
 			if d := time.Since(start); !errors.Is(err, context.DeadlineExceeded) || d > 150*time.Millisecond {
 				t.Errorf("%v after %v", err, d)
 			}
 		}
 		// The limit for the total time also covers host functions.
-		h := gpy.NewHost()
+		h := python.NewHost()
 		h.Func("def wait()", func(ctx context.Context) { <-ctx.Done() })
-		lim := gpy.Limits{Timeout: 50 * time.Millisecond}
+		lim := python.Limits{Timeout: 50 * time.Millisecond}
 		for range 5 { // the late answer must not reach the next run
-			_, err := p.Run(bg, gpy.Job{Source: "wait()", RunOptions: gpy.RunOptions{Host: h, Limits: lim}})
+			_, err := p.Run(bg, python.Job{Source: "wait()", RunOptions: python.RunOptions{Host: h, Limits: lim}})
 			if !errors.Is(err, context.DeadlineExceeded) {
 				t.Error(err)
 			}
-			res, err := p.Run(bg, gpy.Job{Source: "1 + 1"})
+			res, err := p.Run(bg, python.Job{Source: "1 + 1"})
 			if err != nil || res.Value != int64(2) {
 				t.Errorf("next run: %+v %v", res, err)
 			}
@@ -283,30 +283,30 @@ func TestPoolCancel(t *testing.T) {
 }
 
 func TestPoolWorkerKilled(t *testing.T) {
-	p := newPool(t, gpy.PoolConfig{MaxConcurrent: 2, TenantSteps: 1000})
+	p := newPool(t, python.PoolConfig{MaxConcurrent: 2, TenantSteps: 1000})
 	done := make(chan error)
 	go func() {
-		_, err := p.Run(bg, gpy.Job{Tenant: "a", Source: "while True: pass", RunOptions: gpy.RunOptions{Limits: gpy.Limits{Steps: 5000, ExecTime: gpy.Unlimited}, Sleep: true, Host: nil}})
+		_, err := p.Run(bg, python.Job{Tenant: "a", Source: "while True: pass", RunOptions: python.RunOptions{Limits: python.Limits{Steps: 5000, ExecTime: python.Unlimited}, Sleep: true, Host: nil}})
 		done <- err
 	}()
 	<-done // over quota now
-	var qe *gpy.QuotaError
-	if _, err := p.Run(bg, gpy.Job{Tenant: "a", Source: "1"}); !errors.As(err, &qe) || qe.RetryAfter <= 0 {
+	var qe *python.QuotaError
+	if _, err := p.Run(bg, python.Job{Tenant: "a", Source: "1"}); !errors.As(err, &qe) || qe.RetryAfter <= 0 {
 		t.Errorf("quota: %v", err)
 	}
 	go func() {
-		_, err := p.Run(bg, gpy.Job{Tenant: "b", Source: "import time\ntime.sleep(30)", RunOptions: gpy.RunOptions{Sleep: true, Limits: gpy.Limits{ExecTime: gpy.Unlimited}}})
+		_, err := p.Run(bg, python.Job{Tenant: "b", Source: "import time\ntime.sleep(30)", RunOptions: python.RunOptions{Sleep: true, Limits: python.Limits{ExecTime: python.Unlimited}}})
 		done <- err
 	}()
 	waitFor(t, "run", func() bool { s := p.Stats(); return s.Running == 1 && s.IdleWorkers == 0 && s.Workers == 1 })
 	pids := p.PIDs()
 	killProcess(pids[0])
-	var we *gpy.WorkerError
+	var we *python.WorkerError
 	if err := <-done; !errors.As(err, &we) {
 		t.Errorf("got %v", err)
 	}
 	gone(t, pids)
-	if res, err := p.Run(bg, gpy.Job{Source: "2"}); err != nil || res.Value != int64(2) {
+	if res, err := p.Run(bg, python.Job{Source: "2"}); err != nil || res.Value != int64(2) {
 		t.Errorf("after crash: %v", err)
 	}
 	// Also an idle worker is replaced.
@@ -375,15 +375,15 @@ func TestPoolEvilWorker(t *testing.T) {
 	} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
-			p := newPool(t, gpy.PoolConfig{Command: []string{os.Args[0], "evil-worker", mode}})
-			h := gpy.NewHost()
+			p := newPool(t, python.PoolConfig{Command: []string{os.Args[0], "evil-worker", mode}})
+			h := python.NewHost()
 			h.Func("def ok()", func() {})
 			timeout := 20 * time.Second
 			if mode == "hang" {
 				timeout = 200 * time.Millisecond
 			}
-			res, err := p.Run(bg, gpy.Job{Source: "1", RunOptions: gpy.RunOptions{Host: h, Stdout: func(string) {}, Limits: gpy.Limits{Timeout: timeout, HostCalls: 5}}})
-			var le *gpy.LimitError
+			res, err := p.Run(bg, python.Job{Source: "1", RunOptions: python.RunOptions{Host: h, Stdout: func(string) {}, Limits: python.Limits{Timeout: timeout, HostCalls: 5}}})
+			var le *python.LimitError
 			if mode == "stack" && errors.As(err, &le) && le.Kind == "memory" {
 				return // on Linux, the pool may notice the memory first
 			}
@@ -393,14 +393,14 @@ func TestPoolEvilWorker(t *testing.T) {
 			if len(res.HostCalls) > 5 {
 				t.Errorf("%d host calls", len(res.HostCalls))
 			}
-			var we *gpy.WorkerError
+			var we *python.WorkerError
 			if errors.As(err, &we) && mode == "panic" && !strings.Contains(we.Stderr, "interpreter bug") {
 				t.Errorf("stderr %q", we.Stderr)
 			}
 		})
 	}
 	for _, mode := range []string{"start", "version"} {
-		if p, err := gpy.NewPool(gpy.PoolConfig{Command: []string{os.Args[0], "evil-worker", mode}}); err == nil {
+		if p, err := python.NewPool(python.PoolConfig{Command: []string{os.Args[0], "evil-worker", mode}}); err == nil {
 			p.Close(bg)
 			t.Errorf("%s: no error", mode)
 		}
@@ -412,14 +412,14 @@ func TestPoolEvilWorker(t *testing.T) {
 // gate offers a host function that blocks until the gate is opened and
 // records the order of the runs.
 type gate struct {
-	host  *gpy.Host
+	host  *python.Host
 	open  chan struct{}
 	mu    sync.Mutex
 	order []string
 }
 
 func newGate() *gate {
-	g := &gate{host: gpy.NewHost(), open: make(chan struct{})}
+	g := &gate{host: python.NewHost(), open: make(chan struct{})}
 	g.host.Func("def enter(name: str)", func(ctx context.Context, name string) {
 		g.mu.Lock()
 		g.order = append(g.order, name)
@@ -432,14 +432,14 @@ func newGate() *gate {
 	return g
 }
 
-func (g *gate) job(tenant, name string, mem int64) gpy.Job {
-	return gpy.Job{Tenant: tenant, Source: "enter('" + name + "')", RunOptions: gpy.RunOptions{Host: g.host, Limits: gpy.Limits{Memory: mem}}}
+func (g *gate) job(tenant, name string, mem int64) python.Job {
+	return python.Job{Tenant: tenant, Source: "enter('" + name + "')", RunOptions: python.RunOptions{Host: g.host, Limits: python.Limits{Memory: mem}}}
 }
 
 func TestPoolAdmission(t *testing.T) {
 	const mb = 1 << 20
-	setup := func(t *testing.T, cfg gpy.PoolConfig) (*gpy.Pool, *gate, func(tenant, name string, mem int64), func()) {
-		cfg.Isolation = gpy.InProcess
+	setup := func(t *testing.T, cfg python.PoolConfig) (*python.Pool, *gate, func(tenant, name string, mem int64), func()) {
+		cfg.Isolation = python.InProcess
 		p, g := newPool(t, cfg), newGate()
 		var wg sync.WaitGroup
 		start := func(tenant, name string, mem int64) {
@@ -457,7 +457,7 @@ func TestPoolAdmission(t *testing.T) {
 		return p, g, start, wg.Wait
 	}
 	t.Run("round robin", func(t *testing.T) {
-		_, g, start, wait := setup(t, gpy.PoolConfig{MaxConcurrent: 1})
+		_, g, start, wait := setup(t, python.PoolConfig{MaxConcurrent: 1})
 		start("x", "x", mb)
 		for _, n := range []string{"a1", "a2", "a3", "b1", "b2", "c1"} {
 			start(n[:1], n, mb)
@@ -469,7 +469,7 @@ func TestPoolAdmission(t *testing.T) {
 		}
 	})
 	t.Run("large run is not starved", func(t *testing.T) {
-		p, g, start, wait := setup(t, gpy.PoolConfig{MaxConcurrent: 8, MemoryBudget: 100 * mb})
+		p, g, start, wait := setup(t, python.PoolConfig{MaxConcurrent: 8, MemoryBudget: 100 * mb})
 		start("a", "a", 50*mb)
 		start("b", "big", 100*mb)
 		start("c", "small", 10*mb) // would fit, but must not overtake
@@ -486,14 +486,14 @@ func TestPoolAdmission(t *testing.T) {
 		}
 	})
 	t.Run("limits per tenant", func(t *testing.T) {
-		p, g, start, wait := setup(t, gpy.PoolConfig{MaxConcurrent: 4, TenantConcurrent: 1, TenantQueue: 1, Queue: 2})
+		p, g, start, wait := setup(t, python.PoolConfig{MaxConcurrent: 4, TenantConcurrent: 1, TenantQueue: 1, Queue: 2})
 		start("a", "a1", mb)
 		start("a", "a2", mb)
 		start("b", "b1", mb)
 		if s := p.Stats(); s.Running != 2 || s.Queued != 1 {
 			t.Errorf("%+v", s)
 		}
-		if _, err := p.Run(bg, g.job("a", "a3", mb)); err != gpy.ErrBusy {
+		if _, err := p.Run(bg, g.job("a", "a3", mb)); err != python.ErrBusy {
 			t.Error(err)
 		}
 		ctx, cancel := context.WithTimeout(bg, 10*time.Millisecond)
@@ -508,13 +508,13 @@ func TestPoolAdmission(t *testing.T) {
 		wait()
 	})
 	t.Run("sessions", func(t *testing.T) {
-		p, g, start, wait := setup(t, gpy.PoolConfig{MaxConcurrent: 4, MemoryBudget: 64 * mb, TenantSessions: 1})
-		s, err := p.Session(bg, "a", gpy.SessionOptions{Limits: gpy.Limits{Memory: 32 * mb}})
+		p, g, start, wait := setup(t, python.PoolConfig{MaxConcurrent: 4, MemoryBudget: 64 * mb, TenantSessions: 1})
+		s, err := p.Session(bg, "a", python.SessionOptions{Limits: python.Limits{Memory: 32 * mb}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		start("b", "b", 64*mb) // waits for the memory of the session
-		if _, err := s.Run(bg, "", "x = 1", gpy.ScriptOptions{}); err != nil {
+		if _, err := s.Run(bg, "", "x = 1", python.ScriptOptions{}); err != nil {
 			t.Error(err)
 		}
 		if st := p.Stats(); st.Queued != 1 || st.Sessions != 1 || st.MemoryReserved != 32*mb {
@@ -527,15 +527,15 @@ func TestPoolAdmission(t *testing.T) {
 }
 
 func TestPoolSession(t *testing.T) {
-	both(t, func(t *testing.T, iso gpy.Isolation) {
-		p := newPool(t, gpy.PoolConfig{Isolation: iso, SessionIdle: 300 * time.Millisecond, Modules: fstest.MapFS{"lib.py": {Data: []byte("n = 1\ndef inc():\n  global n\n  n += 1\n  return n")}}})
-		h := gpy.NewHost()
+	both(t, func(t *testing.T, iso python.Isolation) {
+		p := newPool(t, python.PoolConfig{Isolation: iso, SessionIdle: 300 * time.Millisecond, Modules: fstest.MapFS{"lib.py": {Data: []byte("n = 1\ndef inc():\n  global n\n  n += 1\n  return n")}}})
+		h := python.NewHost()
 		h.Func("def host(x: int) -> int", func(x int) int { return x * 10 })
-		s, err := p.Session(bg, "a", gpy.SessionOptions{Host: h, Limits: gpy.Limits{Steps: 100_000}})
+		s, err := p.Session(bg, "a", python.SessionOptions{Host: h, Limits: python.Limits{Steps: 100_000}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		other, err := p.Session(bg, "b", gpy.SessionOptions{})
+		other, err := p.Session(bg, "b", python.SessionOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -557,7 +557,7 @@ func TestPoolSession(t *testing.T) {
 			{"del len\nlen('ab')", int64(2), ""},
 			{"print('out')", nil, ""},
 		} {
-			opt := gpy.ScriptOptions{Check: true}
+			opt := python.ScriptOptions{Check: true}
 			if strings.Contains(c.src, "z)") {
 				opt.Inputs = map[string]any{"z": 1}
 			}
@@ -575,21 +575,21 @@ func TestPoolSession(t *testing.T) {
 		if n := s.Names(); !slices.Contains(n, "a") || !slices.Contains(n, "lib") || slices.Contains(n, "x") {
 			t.Errorf("names %v", n)
 		}
-		if _, err := other.Run(bg, "", "a", gpy.ScriptOptions{}); err == nil || !strings.Contains(err.Error(), "NameError") {
+		if _, err := other.Run(bg, "", "a", python.ScriptOptions{}); err == nil || !strings.Contains(err.Error(), "NameError") {
 			t.Errorf("sessions are not separated: %v", err)
 		}
-		var le *gpy.LimitError
-		if _, err := s.Run(bg, "", "while True: pass", gpy.ScriptOptions{}); !errors.As(err, &le) {
+		var le *python.LimitError
+		if _, err := s.Run(bg, "", "while True: pass", python.ScriptOptions{}); !errors.As(err, &le) {
 			t.Error(err)
 		}
-		if _, err := s.Run(bg, "", "1", gpy.ScriptOptions{}); err != gpy.ErrSessionLost {
+		if _, err := s.Run(bg, "", "1", python.ScriptOptions{}); err != python.ErrSessionLost {
 			t.Error(err)
 		}
 		if st := p.Stats(); st.Sessions != 1 {
 			t.Errorf("%+v", st)
 		}
 		waitFor(t, "expiry", func() bool { return p.Stats().Sessions == 0 })
-		if _, err := other.Run(bg, "", "1", gpy.ScriptOptions{}); err != gpy.ErrSessionLost {
+		if _, err := other.Run(bg, "", "1", python.ScriptOptions{}); err != python.ErrSessionLost {
 			t.Error(err)
 		}
 	})
@@ -597,7 +597,7 @@ func TestPoolSession(t *testing.T) {
 
 // Nothing of a run may be visible to the next one in the same worker.
 func TestPoolNoLeaks(t *testing.T) {
-	p := newPool(t, gpy.PoolConfig{MaxConcurrent: 2, Queue: 1000, TenantQueue: 1000, MaxRuns: 50, Modules: fstest.MapFS{"lib.py": {Data: []byte("state = []")}}})
+	p := newPool(t, python.PoolConfig{MaxConcurrent: 2, Queue: 1000, TenantQueue: 1000, MaxRuns: 50, Modules: fstest.MapFS{"lib.py": {Data: []byte("state = []")}}})
 	src := `
 import lib, math, sys, json, functools, collections
 found = [k for k in ("secret",) if k in globals()]
@@ -616,7 +616,7 @@ for o in (math, sys, json, functools, collections, collections.OrderedDict, coll
         pass
 found
 `
-	prog, err := gpy.Compile("p.py", src, gpy.CompileOptions{Modules: fstest.MapFS{"lib.py": {Data: []byte("state = []")}}})
+	prog, err := python.Compile("p.py", src, python.CompileOptions{Modules: fstest.MapFS{"lib.py": {Data: []byte("state = []")}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -626,7 +626,7 @@ found
 		go func() {
 			defer wg.Done()
 			who := "tenant" + strconv.Itoa(i)
-			job := gpy.Job{Tenant: who, Source: src, RunOptions: gpy.RunOptions{Inputs: map[string]any{"who": who}}}
+			job := python.Job{Tenant: who, Source: src, RunOptions: python.RunOptions{Inputs: map[string]any{"who": who}}}
 			if i%2 == 0 {
 				job.Program = prog
 			}
@@ -645,7 +645,7 @@ found
 }
 
 func TestPoolShrinks(t *testing.T) {
-	p := newPool(t, gpy.PoolConfig{MaxConcurrent: 3, IdleTimeout: 200 * time.Millisecond})
+	p := newPool(t, python.PoolConfig{MaxConcurrent: 3, IdleTimeout: 200 * time.Millisecond})
 	g := newGate()
 	var wg sync.WaitGroup
 	for range 3 {
@@ -663,22 +663,22 @@ func TestPoolShrinks(t *testing.T) {
 }
 
 func TestPoolClose(t *testing.T) {
-	both(t, func(t *testing.T, iso gpy.Isolation) {
-		p, err := gpy.NewPool(gpy.PoolConfig{Isolation: iso, MaxConcurrent: 1})
+	both(t, func(t *testing.T, iso python.Isolation) {
+		p, err := python.NewPool(python.PoolConfig{Isolation: iso, MaxConcurrent: 1})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := p.Session(bg, "s", gpy.SessionOptions{Limits: gpy.Limits{Memory: 1 << 20}}); err != nil {
+		if _, err := p.Session(bg, "s", python.SessionOptions{Limits: python.Limits{Memory: 1 << 20}}); err != nil {
 			t.Fatal(err)
 		}
 		errs := make(chan error, 2)
-		loop := gpy.Job{Source: "while True: pass", RunOptions: gpy.RunOptions{Limits: gpy.Limits{Memory: 1 << 20, Steps: gpy.Unlimited, ExecTime: gpy.Unlimited, Timeout: gpy.Unlimited}}}
+		loop := python.Job{Source: "while True: pass", RunOptions: python.RunOptions{Limits: python.Limits{Memory: 1 << 20, Steps: python.Unlimited, ExecTime: python.Unlimited, Timeout: python.Unlimited}}}
 		for range 2 { // one runs, one waits
 			go func() { _, err := p.Run(bg, loop); errs <- err }()
 		}
 		waitFor(t, "start", func() bool {
 			s := p.Stats()
-			return s.Running == 1 && s.Queued == 1 && (iso == gpy.InProcess || s.Workers == 2)
+			return s.Running == 1 && s.Queued == 1 && (iso == python.InProcess || s.Workers == 2)
 		})
 		pids := p.PIDs()
 		ctx, cancel := context.WithTimeout(bg, 100*time.Millisecond)
@@ -691,11 +691,11 @@ func TestPoolClose(t *testing.T) {
 			t.Errorf("close took %v", d)
 		}
 		gone(t, pids)
-		var le *gpy.LimitError
-		if e1, e2 := <-errs, <-errs; e1 != gpy.ErrClosed || !errors.As(e2, &le) {
+		var le *python.LimitError
+		if e1, e2 := <-errs, <-errs; e1 != python.ErrClosed || !errors.As(e2, &le) {
 			t.Errorf("%v, %v", e1, e2)
 		}
-		if _, err := p.Run(bg, loop); err != gpy.ErrClosed {
+		if _, err := p.Run(bg, loop); err != python.ErrClosed {
 			t.Error(err)
 		}
 		if err := p.Close(bg); err != nil {
@@ -706,14 +706,14 @@ func TestPoolClose(t *testing.T) {
 
 // loopingApp is an application with busy workers that never closes its pool.
 func loopingApp() {
-	p, err := gpy.NewPool(gpy.PoolConfig{MaxConcurrent: 3})
+	p, err := python.NewPool(python.PoolConfig{MaxConcurrent: 3})
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
-	lim := gpy.Limits{Steps: gpy.Unlimited, ExecTime: gpy.Unlimited, Timeout: gpy.Unlimited}
+	lim := python.Limits{Steps: python.Unlimited, ExecTime: python.Unlimited, Timeout: python.Unlimited}
 	for _, src := range []string{"while True: pass", "sum(range(10**15))", "import time\ntime.sleep(1000)"} {
-		go p.Run(bg, gpy.Job{Source: src, RunOptions: gpy.RunOptions{Limits: lim, Sleep: true}})
+		go p.Run(bg, python.Job{Source: src, RunOptions: python.RunOptions{Limits: lim, Sleep: true}})
 	}
 	for p.Stats().Workers < 3 || p.Stats().IdleWorkers > 0 {
 		time.Sleep(time.Millisecond)
@@ -756,29 +756,29 @@ func TestAppKilled(t *testing.T) {
 }
 
 func BenchmarkPool(b *testing.B) {
-	for name, iso := range map[string]gpy.Isolation{"worker": gpy.WorkerProcess, "inprocess": gpy.InProcess} {
+	for name, iso := range map[string]python.Isolation{"worker": python.WorkerProcess, "inprocess": python.InProcess} {
 		b.Run(name, func(b *testing.B) {
-			p := newPool(b, gpy.PoolConfig{Isolation: iso, MaxRuns: 1 << 30})
-			prog, _ := gpy.Compile("p.py", "x = 1\nx + 1", gpy.CompileOptions{})
+			p := newPool(b, python.PoolConfig{Isolation: iso, MaxRuns: 1 << 30})
+			prog, _ := python.Compile("p.py", "x = 1\nx + 1", python.CompileOptions{})
 			for b.Loop() {
-				if _, err := p.Run(bg, gpy.Job{Program: prog}); err != nil {
+				if _, err := p.Run(bg, python.Job{Program: prog}); err != nil {
 					b.Fatal(err)
 				}
 			}
 		})
 	}
 	b.Run("shared process", func(b *testing.B) {
-		p := newPool(b, gpy.PoolConfig{Isolation: gpy.InProcess, Processes: 1, MaxRuns: 1 << 30})
+		p := newPool(b, python.PoolConfig{Isolation: python.InProcess, Processes: 1, MaxRuns: 1 << 30})
 		for b.Loop() {
-			if _, err := p.Run(bg, gpy.Job{Source: "x = 1\nx + 1"}); err != nil {
+			if _, err := p.Run(bg, python.Job{Source: "x = 1\nx + 1"}); err != nil {
 				b.Fatal(err)
 			}
 		}
 	})
 	b.Run("fresh process", func(b *testing.B) {
-		p := newPool(b, gpy.PoolConfig{MaxRuns: 1})
+		p := newPool(b, python.PoolConfig{MaxRuns: 1})
 		for b.Loop() {
-			if _, err := p.Run(bg, gpy.Job{Source: "1"}); err != nil {
+			if _, err := p.Run(bg, python.Job{Source: "1"}); err != nil {
 				b.Fatal(err)
 			}
 		}
@@ -788,10 +788,10 @@ func BenchmarkPool(b *testing.B) {
 // The clock of the application goes on while a host function runs, which may
 // have waited for days.
 func TestPoolClock(t *testing.T) {
-	both(t, func(t *testing.T, iso gpy.Isolation) {
-		p := newPool(t, gpy.PoolConfig{Isolation: iso})
+	both(t, func(t *testing.T, iso python.Isolation) {
+		p := newPool(t, python.PoolConfig{Isolation: iso})
 		now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-		h := gpy.NewHost()
+		h := python.NewHost()
 		if err := h.Func("def wait(fail: bool)", func(fail bool) error {
 			now = now.Add(24 * time.Hour)
 			if fail {
@@ -801,7 +801,7 @@ func TestPoolClock(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		res, err := p.Run(bg, gpy.Job{Name: "a.py", RunOptions: gpy.RunOptions{Host: h, Now: func() time.Time { return now }}, Source: `
+		res, err := p.Run(bg, python.Job{Name: "a.py", RunOptions: python.RunOptions{Host: h, Now: func() time.Time { return now }}, Source: `
 from datetime import datetime
 days = [datetime.now().day]
 wait(False)
@@ -821,15 +821,15 @@ days
 // What a script passes to host functions or returns must not fill the memory of
 // the application, nor keep it busy.
 func TestPoolApplicationMemory(t *testing.T) {
-	both(t, func(t *testing.T, iso gpy.Isolation) {
-		p := newPool(t, gpy.PoolConfig{Isolation: iso})
-		h := gpy.NewHost()
+	both(t, func(t *testing.T, iso python.Isolation) {
+		p := newPool(t, python.PoolConfig{Isolation: iso})
+		h := python.NewHost()
 		got := 0
 		if err := h.Func("def tool(x: object, y: object = None)", func(x, y any) { got++ }); err != nil {
 			t.Fatal(err)
 		}
-		opt := gpy.RunOptions{Host: h, Limits: gpy.Limits{Exchange: 1 << 20}}
-		res, err := p.Run(bg, gpy.Job{Name: "a.py", RunOptions: opt, Source: "tool(1, y=[2, {'a': b'b'}])\nx = 'a' * 400_000\nfor i in range(20): tool([x], y=x[:i])\ntool(1)"})
+		opt := python.RunOptions{Host: h, Limits: python.Limits{Exchange: 1 << 20}}
+		res, err := p.Run(bg, python.Job{Name: "a.py", RunOptions: opt, Source: "tool(1, y=[2, {'a': b'b'}])\nx = 'a' * 400_000\nfor i in range(20): tool([x], y=x[:i])\ntool(1)"})
 		if err != nil || got != 22 || len(res.HostCalls) != 22 {
 			t.Fatal(err, got, len(res.HostCalls))
 		}
@@ -849,7 +849,7 @@ func TestPoolApplicationMemory(t *testing.T) {
 		}
 
 		start := time.Now()
-		res, err = p.Run(bg, gpy.Job{Name: "a.py", Source: "from datetime import datetime\nfrom zoneinfo import ZoneInfo\n[datetime(2025, 7, 1, tzinfo=ZoneInfo('Europe/Berlin'))] * 100_000"})
+		res, err = p.Run(bg, python.Job{Name: "a.py", Source: "from datetime import datetime\nfrom zoneinfo import ZoneInfo\n[datetime(2025, 7, 1, tzinfo=ZoneInfo('Europe/Berlin'))] * 100_000"})
 		if err != nil || len(res.Value.([]any)) != 100_000 || fmt.Sprint(res.Value.([]any)[99_999]) != "2025-07-01 00:00:00 +0200 CEST" {
 			t.Fatal(err)
 		}
@@ -863,9 +863,9 @@ func TestPoolApplicationMemory(t *testing.T) {
 // application without tenants has no such limit.
 func TestPoolTenantDefaults(t *testing.T) {
 	for tenant, want := range map[string]int{"a": 2, "": 4} {
-		p := newPool(t, gpy.PoolConfig{Isolation: gpy.InProcess, MaxConcurrent: 4})
+		p := newPool(t, python.PoolConfig{Isolation: python.InProcess, MaxConcurrent: 4})
 		var running, most atomic.Int64
-		h := gpy.NewHost()
+		h := python.NewHost()
 		if err := h.Func("def wait()", func() {
 			for n := running.Add(1); ; {
 				if m := most.Load(); n <= m || most.CompareAndSwap(m, n) {
@@ -880,7 +880,7 @@ func TestPoolTenantDefaults(t *testing.T) {
 		var wg sync.WaitGroup
 		for range 8 {
 			wg.Go(func() {
-				if _, err := p.Run(bg, gpy.Job{Tenant: tenant, Name: "a.py", Source: "wait()", RunOptions: gpy.RunOptions{Host: h}}); err != nil {
+				if _, err := p.Run(bg, python.Job{Tenant: tenant, Name: "a.py", Source: "wait()", RunOptions: python.RunOptions{Host: h}}); err != nil {
 					t.Error(err)
 				}
 			})
@@ -892,7 +892,7 @@ func TestPoolTenantDefaults(t *testing.T) {
 		sessions := 0
 		for range 5 {
 			ctx, cancel := context.WithTimeout(bg, 50*time.Millisecond)
-			if s, err := p.Session(ctx, tenant, gpy.SessionOptions{}); err == nil {
+			if s, err := p.Session(ctx, tenant, python.SessionOptions{}); err == nil {
 				sessions++
 				defer s.Close()
 			}
@@ -907,10 +907,10 @@ func TestPoolTenantDefaults(t *testing.T) {
 // A script that runs again is not compiled again, but what it was checked
 // against has to be the same.
 func TestPoolRemembersSources(t *testing.T) {
-	both(t, func(t *testing.T, iso gpy.Isolation) {
-		p := newPool(t, gpy.PoolConfig{Isolation: iso, MaxConcurrent: 1, Modules: fstest.MapFS{"lib.py": {Data: []byte("n = 0\ndef inc():\n    global n\n    n += 1\n    return n")}}})
-		host := func(sig string) *gpy.Host {
-			h := gpy.NewHost()
+	both(t, func(t *testing.T, iso python.Isolation) {
+		p := newPool(t, python.PoolConfig{Isolation: iso, MaxConcurrent: 1, Modules: fstest.MapFS{"lib.py": {Data: []byte("n = 0\ndef inc():\n    global n\n    n += 1\n    return n")}}})
+		host := func(sig string) *python.Host {
+			h := python.NewHost()
 			if err := h.Func(sig, func(x any) string { return fmt.Sprint(sig[:7], x) }); err != nil {
 				t.Fatal(err)
 			}
@@ -918,9 +918,9 @@ func TestPoolRemembersSources(t *testing.T) {
 		}
 		// Long enough for its check to take most of the time.
 		src := "import lib\nunused = 0\ndef f():\n    a = 1\n    pass\n" + strings.Repeat("def g(x: int) -> int:\n    return [x, x + 1][0]\n", 3000) + "[lib.inc(), tool(n)]"
-		run := func(h *gpy.Host, inputs map[string]any) (*gpy.Result, time.Duration, error) {
+		run := func(h *python.Host, inputs map[string]any) (*python.Result, time.Duration, error) {
 			start := time.Now()
-			res, err := p.Run(bg, gpy.Job{Name: "a.py", Source: src, Check: true, RunOptions: gpy.RunOptions{Host: h, Inputs: inputs}})
+			res, err := p.Run(bg, python.Job{Name: "a.py", Source: src, Check: true, RunOptions: python.RunOptions{Host: h, Inputs: inputs}})
 			return res, time.Since(start), err
 		}
 		h, in := host("def tool(x: int) -> str"), map[string]any{"n": 5}
@@ -940,7 +940,7 @@ func TestPoolRemembersSources(t *testing.T) {
 		if fast > slow/3 {
 			t.Errorf("%v, then still %v", slow, fast)
 		}
-		var ce *gpy.CheckError
+		var ce *python.CheckError
 		if _, _, err := run(host("def other(x: int) -> str"), in); !errors.As(err, &ce) {
 			t.Errorf("another function: %v", err)
 		}
@@ -952,16 +952,16 @@ func TestPoolRemembersSources(t *testing.T) {
 
 // A host call says where it was made, through helpers and modules.
 func TestPoolCallSites(t *testing.T) {
-	both(t, func(t *testing.T, iso gpy.Isolation) {
-		p := newPool(t, gpy.PoolConfig{Isolation: iso, Modules: fstest.MapFS{"lib.py": {Data: []byte("import crm\ndef find(x):\n    return crm.get(x)")}}})
-		h := gpy.NewHost()
-		var seen [][]gpy.Site
+	both(t, func(t *testing.T, iso python.Isolation) {
+		p := newPool(t, python.PoolConfig{Isolation: iso, Modules: fstest.MapFS{"lib.py": {Data: []byte("import crm\ndef find(x):\n    return crm.get(x)")}}})
+		h := python.NewHost()
+		var seen [][]python.Site
 		for _, f := range []string{"get", "put"} {
-			if err := h.ModuleFunc("crm", "def "+f+"(x: object = None)", func(ctx context.Context, _ any) { seen = append(seen, gpy.CallSites(ctx)) }); err != nil {
+			if err := h.ModuleFunc("crm", "def "+f+"(x: object = None)", func(ctx context.Context, _ any) { seen = append(seen, python.CallSites(ctx)) }); err != nil {
 				t.Fatal(err)
 			}
 		}
-		res, err := p.Run(bg, gpy.Job{Name: "a.py", RunOptions: gpy.RunOptions{Host: h}, Source: `import crm, lib
+		res, err := p.Run(bg, python.Job{Name: "a.py", RunOptions: python.RunOptions{Host: h}, Source: `import crm, lib
 s = "ä"; crm.get(crm.put(1))
 def f(n):
     if n: return f(n - 1)
@@ -997,10 +997,10 @@ deep(50)
 }
 
 func TestPoolTimes(t *testing.T) {
-	for name, cfg := range map[string]gpy.PoolConfig{"in process": {Isolation: gpy.InProcess}, "shared": {Isolation: gpy.InProcess, Processes: 1}, "worker": {}} {
+	for name, cfg := range map[string]python.PoolConfig{"in process": {Isolation: python.InProcess}, "shared": {Isolation: python.InProcess, Processes: 1}, "worker": {}} {
 		p := newPool(t, cfg)
 		for _, src := range []string{"x = 1", "x = undefined_name"} {
-			res, err := p.Run(bg, gpy.Job{Source: src, Check: true})
+			res, err := p.Run(bg, python.Job{Source: src, Check: true})
 			if (err != nil) != strings.Contains(src, "undefined") || res.Usage.CheckTime <= 0 || res.Wait <= 0 {
 				t.Errorf("%s, %s: %v, check %v, wait %v", name, src, err, res.Usage.CheckTime, res.Wait)
 			}

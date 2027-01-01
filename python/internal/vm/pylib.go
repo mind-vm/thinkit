@@ -15,8 +15,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/mind-vm/gpy/internal/compile"
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/internal/compile"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 // Standard modules written in Python. They are compiled once per process.

@@ -4,7 +4,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/mind-vm/gpy/syntax"
+	"github.com/mind-vm/thinkit/python/syntax"
 )
 
 // unit is the state shared by all code objects of one module.

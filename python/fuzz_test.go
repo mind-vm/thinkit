@@ -1,4 +1,4 @@
-package gpy_test
+package python_test
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 )
 
 // FuzzRun looks for scripts that crash the interpreter or the checker.
@@ -39,13 +39,13 @@ func FuzzRun(f *testing.F) {
 		}
 	}
 	f.Fuzz(func(t *testing.T, src string) {
-		gpy.Check("f.py", src, gpy.CheckOptions{})
-		p, err := gpy.Compile("f.py", src, gpy.CompileOptions{})
+		python.Check("f.py", src, python.CheckOptions{})
+		p, err := python.Compile("f.py", src, python.CompileOptions{})
 		if err != nil {
 			return
 		}
-		_, err = p.Run(context.Background(), gpy.RunOptions{Limits: gpy.Limits{Steps: 200_000, Memory: 16 << 20, ExecTime: time.Second}})
-		var ie *gpy.InternalError
+		_, err = p.Run(context.Background(), python.RunOptions{Limits: python.Limits{Steps: 200_000, Memory: 16 << 20, ExecTime: time.Second}})
+		var ie *python.InternalError
 		if errors.As(err, &ie) {
 			t.Fatalf("%v\n%s", ie, ie.Stack)
 		}

@@ -8,7 +8,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 )
 
 // A script that runs below a recorded span, such as the one of the agent loop,
@@ -20,7 +20,7 @@ import (
 // say. That can come from a document or a mailbox, and spans leave the
 // application.
 const (
-	tracerName = "github.com/mind-vm/gpy/adapters/thinkit"
+	tracerName = "github.com/mind-vm/thinkit/python/adapters/thinkit"
 	spanRun    = "gpy.run"
 	spanCall   = "gpy.call"
 
@@ -37,13 +37,13 @@ func tracer(ctx context.Context) (trace.Tracer, bool) {
 
 // traceRun starts the span of a run. halted is what stopped the sandbox, if
 // anything did.
-func traceRun(ctx context.Context, script string) (context.Context, func(res *gpy.Result, err, halted error)) {
+func traceRun(ctx context.Context, script string) (context.Context, func(res *python.Result, err, halted error)) {
 	t, ok := tracer(ctx)
 	if !ok {
-		return ctx, func(*gpy.Result, error, error) {}
+		return ctx, func(*python.Result, error, error) {}
 	}
 	ctx, span := t.Start(ctx, spanRun)
-	return ctx, func(res *gpy.Result, err, halted error) {
+	return ctx, func(res *python.Result, err, halted error) {
 		defer span.End()
 		u := res.Usage
 		span.SetAttributes(
@@ -98,12 +98,12 @@ var exceptions = map[string]bool{
 // outcome names how a run ended, in words of our own.
 func outcome(err error, script string) (what, detail string, line int) {
 	var (
-		se *gpy.ScriptError
-		ce *gpy.CheckError
-		le *gpy.LimitError
-		we *gpy.WorkerError
-		ie *gpy.InternalError
-		qe *gpy.QuotaError
+		se *python.ScriptError
+		ce *python.CheckError
+		le *python.LimitError
+		we *python.WorkerError
+		ie *python.InternalError
+		qe *python.QuotaError
 	)
 	switch {
 	case err == nil:
@@ -133,7 +133,7 @@ func outcome(err error, script string) (what, detail string, line int) {
 		return "worker", "", 0
 	case errors.As(err, &ie):
 		return "internal", "", 0
-	case errors.Is(err, gpy.ErrBusy), errors.As(err, &qe):
+	case errors.Is(err, python.ErrBusy), errors.As(err, &qe):
 		return "rejected", "", 0
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return "limit", "canceled", 0
@@ -149,7 +149,7 @@ func (r *Runner) traceCall(ctx context.Context, name string) func(*error) {
 	}
 	r.run.calls++
 	attrs := []attribute.KeyValue{attribute.String("gpy.call.name", name)}
-	for _, s := range gpy.CallSites(ctx) {
+	for _, s := range python.CallSites(ctx) {
 		if s.File == r.run.name {
 			attrs = append(attrs, attribute.Int("gpy.line", s.Line))
 			break

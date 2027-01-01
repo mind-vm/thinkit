@@ -1,4 +1,4 @@
-package gpy_test
+package python_test
 
 import (
 	"fmt"
@@ -10,12 +10,12 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 )
 
 // Each script lists its expected findings as "# want: code" on the line.
 func TestCheck(t *testing.T) {
-	h := gpy.NewHost()
+	h := python.NewHost()
 	must(t, h.Func("def list_tasks(done: bool | None = None) -> list[dict]", func(*bool) []int { return nil }))
 	must(t, h.Func("def create_task(title: str, prio: int = 1) -> int", func(string, int) int { return 0 }))
 	must(t, h.ModuleFunc("crm", "def find(name: str) -> dict | None", func(string) any { return nil }))
@@ -134,7 +134,7 @@ w = 1  # type: ignore
 w + "a"  # noqa
 `
 	got := map[int][]string{}
-	for _, d := range gpy.Check("t.py", src, gpy.CheckOptions{Host: h, Modules: mods}) {
+	for _, d := range python.Check("t.py", src, python.CheckOptions{Host: h, Modules: mods}) {
 		got[d.Line] = append(got[d.Line], d.Code)
 		if !strings.Contains(strings.Split(src, "\n")[d.Line-1], "want:") {
 			t.Errorf("unexpected: %v", d)
@@ -168,7 +168,7 @@ func TestCheckCorpus(t *testing.T) {
 		n++
 		lines := strings.Split(string(b), "\n")
 		first := true
-		for _, d := range gpy.Check(name, string(b), gpy.CheckOptions{}) {
+		for _, d := range python.Check(name, string(b), python.CheckOptions{}) {
 			// Lines inside try blocks usually provoke the error on purpose.
 			if !d.Error || d.Line < 2 || inTry(lines, d.Line-1) {
 				continue
@@ -285,20 +285,20 @@ for t in "AB":
     busy[t][1] -= 1
 print(busy["A"][1])
 `
-	for _, d := range gpy.Check("t.py", src, gpy.CheckOptions{}) {
+	for _, d := range python.Check("t.py", src, python.CheckOptions{}) {
 		if d.Error {
 			t.Error(d)
 		}
 	}
-	if _, err := run(t, src, gpy.RunOptions{}); err != nil {
+	if _, err := run(t, src, python.RunOptions{}); err != nil {
 		t.Error(err)
 	}
-	d := gpy.Check("t.py", "import random\nv = 'a' if random.random() < 0.5 else 5\nv + 1", gpy.CheckOptions{})
+	d := python.Check("t.py", "import random\nv = 'a' if random.random() < 0.5 else 5\nv + 1", python.CheckOptions{})
 	if len(d) != 1 || d[0].Error || d[0].Code != "operator" {
 		t.Errorf("got %v, want a warning", d)
 	}
 	// With an annotation it is an error.
-	d = gpy.Check("t.py", "def f(v: int | str) -> None:\n    v + 1\ndef g(v: dict | None) -> None:\n    v['a']", gpy.CheckOptions{})
+	d = python.Check("t.py", "def f(v: int | str) -> None:\n    v + 1\ndef g(v: dict | None) -> None:\n    v['a']", python.CheckOptions{})
 	if len(d) != 2 || !d[0].Error || !d[1].Error {
 		t.Errorf("got %v, want two errors", d)
 	}
@@ -308,7 +308,7 @@ print(busy["A"][1])
 func TestCheckModuleNames(t *testing.T) {
 	mods := "bisect collections copy csv dataclasses datetime decimal enum functools heapq io itertools json math operator random re statistics string sys textwrap time typing zoneinfo"
 	for _, m := range strings.Fields(mods) {
-		res, err := run(t, "import "+m+"\n[n for n in dir("+m+") if not n.startswith('_')]", gpy.RunOptions{})
+		res, err := run(t, "import "+m+"\n[n for n in dir("+m+") if not n.startswith('_')]", python.RunOptions{})
 		names, _ := res.Value.([]any)
 		if err != nil || len(names) == 0 {
 			t.Errorf("%s: no names, got %v, %v", m, res.Value, err)
@@ -317,7 +317,7 @@ func TestCheckModuleNames(t *testing.T) {
 		for _, n := range names {
 			src += fmt.Sprintf("print(%s.%s)\n", m, n)
 		}
-		for _, d := range gpy.Check("t.py", src, gpy.CheckOptions{}) {
+		for _, d := range python.Check("t.py", src, python.CheckOptions{}) {
 			if d.Error {
 				t.Errorf("%s: %s", m, d.Message)
 			}
@@ -341,12 +341,12 @@ func TestCheckAccepts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, d := range gpy.Check(f, string(src), gpy.CheckOptions{}) {
+		for _, d := range python.Check(f, string(src), python.CheckOptions{}) {
 			if d.Error {
 				t.Error(d)
 			}
 		}
-		if res, err := run(t, string(src), gpy.RunOptions{}); err != nil || res.Output != string(want) {
+		if res, err := run(t, string(src), python.RunOptions{}); err != nil || res.Output != string(want) {
 			t.Errorf("%s: %v\n%s", f, err, res.Output)
 		}
 	}
@@ -355,7 +355,7 @@ func TestCheckAccepts(t *testing.T) {
 // What cannot work stays an error, so that the model learns of it before
 // anything has happened.
 func TestCheckErrors(t *testing.T) {
-	h := gpy.NewHost()
+	h := python.NewHost()
 	must(t, h.Func("def rows(limit: int = 10) -> list[dict]", func(int) []int { return nil }))
 	for src, code := range map[string]string{
 		"'a' + 1":                                        "operator",
@@ -372,7 +372,7 @@ func TestCheckErrors(t *testing.T) {
 		"try:\n    rows()\nfinally:\n    len(5)":         "argument-type",
 		"try:\n    rows()\nexcept KeyError:\n    len(5)": "argument-type",
 	} {
-		d := gpy.Check("t.py", src, gpy.CheckOptions{Host: h})
+		d := python.Check("t.py", src, python.CheckOptions{Host: h})
 		found := false
 		for _, x := range d {
 			found = found || x.Error && x.Code == code
@@ -414,7 +414,7 @@ func TestCheckEffort(t *testing.T) {
 		"default":      {"a = 1\nlambda x=(a" + r(" + a", 900) + ")" + r(".real", 900) + ": x\n", "expression too long"},
 	} {
 		start := time.Now()
-		found := gpy.Check("a.py", c.src, gpy.CheckOptions{})
+		found := python.Check("a.py", c.src, python.CheckOptions{})
 		took := time.Since(start)
 		var b strings.Builder
 		for _, d := range found {

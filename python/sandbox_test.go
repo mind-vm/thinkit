@@ -1,4 +1,4 @@
-package gpy_test
+package python_test
 
 import (
 	"context"
@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mind-vm/gpy"
+	"github.com/mind-vm/thinkit/python"
 )
 
-func run(t testing.TB, src string, opt gpy.RunOptions) (*gpy.Result, error) {
+func run(t testing.TB, src string, opt python.RunOptions) (*python.Result, error) {
 	t.Helper()
-	p, err := gpy.Compile("test.py", src, gpy.CompileOptions{Host: opt.Host})
+	p, err := python.Compile("test.py", src, python.CompileOptions{Host: opt.Host})
 	if err != nil {
 		t.Fatalf("compile: %v", err)
 	}
@@ -158,7 +158,7 @@ func TestHostileScripts(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			start := time.Now()
-			_, err := run(t, c.src, gpy.RunOptions{Limits: gpy.Limits{ExecTime: slower * time.Second, Memory: 32 << 20, Steps: gpy.Unlimited}})
+			_, err := run(t, c.src, python.RunOptions{Limits: python.Limits{ExecTime: slower * time.Second, Memory: 32 << 20, Steps: python.Unlimited}})
 			if d := time.Since(start); d > slower*5*time.Second {
 				t.Errorf("took %v", d)
 			}
@@ -169,19 +169,19 @@ func TestHostileScripts(t *testing.T) {
 
 func verdict(t *testing.T, err error, want string) {
 	t.Helper()
-	var ie *gpy.InternalError
+	var ie *python.InternalError
 	// On an emulated processor a script may reach its time limit first.
 	// On a busy one that is true for scripts marked with "|limit", which
 	// need half of the time to get to their own error.
 	want, slow := strings.CutSuffix(want, "|limit")
-	if (slow || slower > 1) && errors.As(err, new(*gpy.LimitError)) {
+	if (slow || slower > 1) && errors.As(err, new(*python.LimitError)) {
 		return
 	}
 	if errors.As(err, &ie) {
 		t.Fatalf("internal error: %v\n%s", ie, ie.Stack)
 	}
-	var le *gpy.LimitError
-	var se *gpy.ScriptError
+	var le *python.LimitError
+	var se *python.ScriptError
 	switch {
 	case want == limit:
 		if !errors.As(err, &le) {
@@ -210,16 +210,16 @@ func TestCancelLatency(t *testing.T) {
 		"list":  "x=[1]*1000000\nwhile True: x[::-1] == x[:]",
 	} {
 		t.Run(name, func(t *testing.T) {
-			p, err := gpy.Compile("t.py", src, gpy.CompileOptions{})
+			p, err := python.Compile("t.py", src, python.CompileOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithCancel(context.Background())
 			var at time.Time
 			go func() { time.Sleep(100 * time.Millisecond); at = time.Now(); cancel() }()
-			_, err = p.Run(ctx, gpy.RunOptions{Limits: gpy.Limits{ExecTime: gpy.Unlimited, Steps: gpy.Unlimited, Memory: 512 << 20}})
+			_, err = p.Run(ctx, python.RunOptions{Limits: python.Limits{ExecTime: python.Unlimited, Steps: python.Unlimited, Memory: 512 << 20}})
 			d := time.Since(at)
-			var le *gpy.LimitError
+			var le *python.LimitError
 			if !errors.As(err, &le) || !errors.Is(err, context.Canceled) {
 				t.Fatalf("got %v", err)
 			}
@@ -411,7 +411,7 @@ while used() < 24 * 2**20: fill(500)
 measure()
 `
 			var m *meter
-			h := gpy.NewHost()
+			h := python.NewHost()
 			var real, est, counted int64
 			var base runtime.MemStats
 			must(t, h.Func("def used() -> int", func() int64 { return m.used() }))
@@ -424,7 +424,7 @@ measure()
 				counted = m.used()
 				est = m.live()
 			}))
-			p, err := gpy.Compile("t.py", src, gpy.CompileOptions{Host: h})
+			p, err := python.Compile("t.py", src, python.CompileOptions{Host: h})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -432,8 +432,8 @@ measure()
 			runtime.GC()
 			runtime.ReadMemStats(&base)
 			m = &meter{}
-			_, err = p.Run(context.Background(), gpy.RunOptions{Host: h, Observe: m.observe,
-				Limits: gpy.Limits{Memory: lim, Steps: gpy.Unlimited, ExecTime: 20 * time.Second, HostCalls: gpy.Unlimited}})
+			_, err = p.Run(context.Background(), python.RunOptions{Host: h, Observe: m.observe,
+				Limits: python.Limits{Memory: lim, Steps: python.Unlimited, ExecTime: 20 * time.Second, HostCalls: python.Unlimited}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -450,11 +450,11 @@ measure()
 	}
 }
 
-type meter struct{ u func() gpy.MemoryUse }
+type meter struct{ u func() python.MemoryUse }
 
-func (m *meter) observe(f func() gpy.MemoryUse) { m.u = f }
-func (m *meter) used() int64                    { return m.u().Counted }
-func (m *meter) live() int64                    { return m.u().Live() }
+func (m *meter) observe(f func() python.MemoryUse) { m.u = f }
+func (m *meter) used() int64                       { return m.u().Counted }
+func (m *meter) live() int64                       { return m.u().Live() }
 
 func must(t testing.TB, err error) {
 	t.Helper()
@@ -491,7 +491,7 @@ statistics.mean([1, 2, 3])
 Color.RED.label = tenant
 (tenant, r, Color.RED.label)
 `
-	p, err := gpy.Compile("t.py", src, gpy.CompileOptions{})
+	p, err := python.Compile("t.py", src, python.CompileOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +502,7 @@ Color.RED.label = tenant
 			defer wg.Done()
 			for i := range 20 {
 				id := fmt.Sprintf("t%d-%d", g, i)
-				r, err := p.Run(context.Background(), gpy.RunOptions{Inputs: map[string]any{"tenant": id}})
+				r, err := p.Run(context.Background(), python.RunOptions{Inputs: map[string]any{"tenant": id}})
 				if err != nil {
 					t.Errorf("%v", err)
 					return
@@ -524,7 +524,7 @@ func TestHostFunctions(t *testing.T) {
 	}
 	tasks := []Task{{1, "Angebot", false}}
 	type tenantKey struct{}
-	h := gpy.NewHost()
+	h := python.NewHost()
 	must(t, h.Func("def list_tasks(done: bool | None = None) -> list[dict]", func(ctx context.Context, done *bool) ([]Task, error) {
 		if ctx.Value(tenantKey{}) != "acme" {
 			return nil, errors.New("no tenant")
@@ -539,7 +539,7 @@ func TestHostFunctions(t *testing.T) {
 	}))
 	must(t, h.Func("def create_task(title: str, *, done: bool = False) -> int", func(title string, done bool) (int, error) {
 		if title == "" {
-			return 0, gpy.Raise("ValueError", "title must not be empty")
+			return 0, python.Raise("ValueError", "title must not be empty")
 		}
 		tasks = append(tasks, Task{len(tasks) + 1, title, done})
 		return len(tasks), nil
@@ -556,9 +556,9 @@ for f in (lambda: create_task(""), lambda: create_task(5), lambda: create_task()
 print([t["title"] for t in list_tasks()], len(list_tasks(done=True)))
 errors
 `
-	p, err := gpy.Compile("t.py", src, gpy.CompileOptions{Host: h})
+	p, err := python.Compile("t.py", src, python.CompileOptions{Host: h})
 	must(t, err)
-	r, err := p.Run(context.WithValue(context.Background(), tenantKey{}, "acme"), gpy.RunOptions{Host: h})
+	r, err := p.Run(context.WithValue(context.Background(), tenantKey{}, "acme"), python.RunOptions{Host: h})
 	must(t, err)
 	if r.Output != "['Angebot', 'Rechnung'] 1\n" {
 		t.Errorf("output %q", r.Output)
@@ -577,8 +577,8 @@ errors
 }
 
 func TestLimitsReport(t *testing.T) {
-	r, err := run(t, "print('before')\nfor i in range(10): print('x'*50)\nwhile True: pass", gpy.RunOptions{Limits: gpy.Limits{Steps: 5000, Output: 100}})
-	var le *gpy.LimitError
+	r, err := run(t, "print('before')\nfor i in range(10): print('x'*50)\nwhile True: pass", python.RunOptions{Limits: python.Limits{Steps: 5000, Output: 100}})
+	var le *python.LimitError
 	if !errors.As(err, &le) || le.Kind != "steps" || !strings.HasPrefix(r.Output, "before") || len(r.Output) != 100 || !r.Truncated {
 		t.Errorf("%v %q", err, r.Output)
 	}
@@ -588,7 +588,7 @@ func TestLimitsReport(t *testing.T) {
 	// Steps do not depend on timing.
 	var first int64
 	for range 3 {
-		r, err := run(t, "x=[str(i) for i in range(5000)]\nsorted(x)\n{k: 1 for k in x}", gpy.RunOptions{})
+		r, err := run(t, "x=[str(i) for i in range(5000)]\nsorted(x)\n{k: 1 for k in x}", python.RunOptions{})
 		must(t, err)
 		if first == 0 {
 			first = r.Usage.Steps
@@ -600,8 +600,8 @@ func TestLimitsReport(t *testing.T) {
 
 // Integer loops and calls must not allocate per iteration.
 func TestAllocations(t *testing.T) {
-	prog := func(n int) *gpy.Program {
-		p, err := gpy.Compile("t.py", fmt.Sprintf(`
+	prog := func(n int) *python.Program {
+		p, err := python.Compile("t.py", fmt.Sprintf(`
 def f(a, b): return a + b
 def main():
     t = 0.0
@@ -611,13 +611,13 @@ def main():
         t = t * 0.5 + n
         if n > 5 and i != 7: n += 1
     return n
-main()`, n), gpy.CompileOptions{})
+main()`, n), python.CompileOptions{})
 		must(t, err)
 		return p
 	}
-	count := func(p *gpy.Program) float64 {
+	count := func(p *python.Program) float64 {
 		return testing.AllocsPerRun(5, func() {
-			if _, err := p.Run(context.Background(), gpy.RunOptions{}); err != nil {
+			if _, err := p.Run(context.Background(), python.RunOptions{}); err != nil {
 				t.Fatal(err)
 			}
 		})
@@ -630,11 +630,11 @@ main()`, n), gpy.CompileOptions{})
 }
 
 func BenchmarkSmallRun(b *testing.B) {
-	p, err := gpy.Compile("t.py", "x = [i * 2 for i in range(10)]\nsum(x)", gpy.CompileOptions{})
+	p, err := python.Compile("t.py", "x = [i * 2 for i in range(10)]\nsum(x)", python.CompileOptions{})
 	must(b, err)
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := p.Run(context.Background(), gpy.RunOptions{}); err != nil {
+		if _, err := p.Run(context.Background(), python.RunOptions{}); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -656,18 +656,18 @@ func TestLateOperations(t *testing.T) {
 		"named tuple":   "from collections import namedtuple\nP = namedtuple('P', 'a b')\nx = 1\nfor i in range(40): x = P(x, x)\nrepr(x)",
 		"date":          "import datetime\nf'{datetime.datetime(2020, 1, 1):{\"%c\" * 1_000_000}}'",
 	} {
-		p, err := gpy.Compile("a.py", src, gpy.CompileOptions{})
+		p, err := python.Compile("a.py", src, python.CompileOptions{})
 		if err != nil {
 			t.Fatal(name, err)
 		}
 		for _, cancel := range []bool{false, true} {
-			opt := gpy.RunOptions{Limits: gpy.Limits{ExecTime: 200 * time.Millisecond, Steps: gpy.Unlimited, Memory: 256 << 20}}
+			opt := python.RunOptions{Limits: python.Limits{ExecTime: 200 * time.Millisecond, Steps: python.Unlimited, Memory: 256 << 20}}
 			if cancel {
-				opt.Limits.ExecTime, opt.Limits.Timeout = gpy.Unlimited, 200*time.Millisecond
+				opt.Limits.ExecTime, opt.Limits.Timeout = python.Unlimited, 200*time.Millisecond
 			}
 			start := time.Now()
 			_, err := p.Run(context.Background(), opt)
-			var le *gpy.LimitError
+			var le *python.LimitError
 			if !errors.As(err, &le) || le.Kind != "time" && le.Kind != "canceled" {
 				t.Errorf("%s: %v", name, err)
 			}
@@ -688,12 +688,12 @@ func TestMemoryInOneCall(t *testing.T) {
 		"product":    "import itertools\nitertools.product(*([range(1_000_000)] * 1000))",
 		"strftime":   "import datetime\ndatetime.datetime(2020, 1, 1).strftime('%Y%B' * 10_000_000)",
 	} {
-		p, err := gpy.Compile("a.py", src, gpy.CompileOptions{})
+		p, err := python.Compile("a.py", src, python.CompileOptions{})
 		if err != nil {
 			t.Fatal(name, err)
 		}
-		_, err = p.Run(context.Background(), gpy.RunOptions{Limits: gpy.Limits{ExecTime: 20 * time.Second * slower, Steps: gpy.Unlimited}})
-		var le *gpy.LimitError
+		_, err = p.Run(context.Background(), python.RunOptions{Limits: python.Limits{ExecTime: 20 * time.Second * slower, Steps: python.Unlimited}})
+		var le *python.LimitError
 		if !errors.As(err, &le) || le.Kind != "memory" {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -701,7 +701,7 @@ func TestMemoryInOneCall(t *testing.T) {
 }
 
 func TestRandomLarge(t *testing.T) {
-	p, err := gpy.Compile("a.py", `
+	p, err := python.Compile("a.py", `
 import random
 from functools import cmp_to_key
 low = sum(random.randint(0, 10**20) < 5 * 10**19 for _ in range(1000))
@@ -711,11 +711,11 @@ try:
 except TypeError:
     bits.append(True)
 [400 < low < 600, all(bits), len(bits)]
-`, gpy.CompileOptions{})
+`, python.CompileOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res, err := p.Run(context.Background(), gpy.RunOptions{}); err != nil || fmt.Sprint(res.Value) != "[true true 301]" {
+	if res, err := p.Run(context.Background(), python.RunOptions{}); err != nil || fmt.Sprint(res.Value) != "[true true 301]" {
 		t.Errorf("%v %v", res.Value, err)
 	}
 }
@@ -723,7 +723,7 @@ except TypeError:
 // The last resort of a worker: an operation that does not look at the time at
 // all. Waiting for the application is none.
 func TestOverdue(t *testing.T) {
-	h := gpy.NewHost()
+	h := python.NewHost()
 	if err := h.Func("def wait()", func() { time.Sleep(600 * time.Millisecond) }); err != nil {
 		t.Fatal(err)
 	}
@@ -733,12 +733,12 @@ func TestOverdue(t *testing.T) {
 		"while True: wait()": false,
 		"print(1)":           true, // Stdout stands for such an operation
 	} {
-		p, err := gpy.Compile("a.py", src, gpy.CompileOptions{Host: h})
+		p, err := python.Compile("a.py", src, python.CompileOptions{Host: h})
 		if err != nil {
 			t.Fatal(err)
 		}
 		var called atomic.Bool
-		opt := gpy.RunOptions{Host: h, Limits: gpy.Limits{ExecTime: 50 * time.Millisecond, Timeout: 2 * time.Second},
+		opt := python.RunOptions{Host: h, Limits: python.Limits{ExecTime: 50 * time.Millisecond, Timeout: 2 * time.Second},
 			Stdout: func(string) { time.Sleep(time.Second * slower) }}
 		opt.SetOverdue(200*time.Millisecond*slower, func() { called.Store(true) })
 		p.Run(context.Background(), opt)

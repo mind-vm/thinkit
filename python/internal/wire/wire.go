@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mind-vm/gpy/internal/vm"
+	"github.com/mind-vm/thinkit/python/internal/vm"
 )
 
 const maxDepth = 500

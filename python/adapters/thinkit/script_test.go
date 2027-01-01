@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mind-vm/gpy/adapters/thinkit"
+	"github.com/mind-vm/thinkit/python/adapters/thinkit"
 )
 
 func TestExtractScript(t *testing.T) {
