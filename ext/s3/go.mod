@@ -3,7 +3,7 @@ module github.com/mind-vm/thinkit/ext/s3
 go 1.26.0
 
 require (
-	github.com/mind-vm/thinkit v0.1.1
+	github.com/mind-vm/thinkit v0.1.2
 	github.com/minio/minio-go/v7 v7.4.1
 )
 
