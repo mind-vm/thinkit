@@ -9,9 +9,9 @@ replace (
 )
 
 require (
-	github.com/mind-vm/thinkit v0.0.0
-	github.com/mind-vm/thinkit/python v0.0.0
-	github.com/mind-vm/thinkit/python/adapters/thinkit v0.0.0
+	github.com/mind-vm/thinkit v0.1.0
+	github.com/mind-vm/thinkit/python v0.1.0
+	github.com/mind-vm/thinkit/python/adapters/thinkit v0.1.0
 )
 
 require (

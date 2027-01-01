@@ -44,9 +44,9 @@ require (
 	connectrpc.com/connect v1.21.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.14.0
-	github.com/mind-vm/thinkit v0.0.0
-	github.com/mind-vm/thinkit/python v0.0.0
-	github.com/mind-vm/thinkit/python/adapters/thinkit v0.0.0
+	github.com/mind-vm/thinkit v0.1.0
+	github.com/mind-vm/thinkit/python v0.1.0
+	github.com/mind-vm/thinkit/python/adapters/thinkit v0.1.0
 	github.com/pressly/goose/v3 v3.30.2
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0

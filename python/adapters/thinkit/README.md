@@ -1,6 +1,6 @@
 # gpy für thinkit (Prototyp)
 
-Python-Skripte nutzen damit die Packs von [thinkit](https://github.com/mind-vm/thinkit). Der Prototyp ist ein eigenes Go-Modul, damit gpy selbst ohne Abhängigkeiten bleibt. thinkit wird nicht verändert (getestet mit v0.16.1).
+Python-Skripte nutzen damit die Packs von [thinkit](https://github.com/mind-vm/thinkit). Der Prototyp ist ein eigenes Go-Modul, damit gpy selbst ohne Abhängigkeiten bleibt. thinkit wird nicht verändert.
 
 ```go
 sb := sandbox.New(ext.StoresPack(backend))
