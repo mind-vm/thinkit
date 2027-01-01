@@ -11,9 +11,9 @@ replace (
 
 require (
 	github.com/jackc/pgx/v5 v5.14.1
-	github.com/mind-vm/thinkit v0.1.2
-	github.com/mind-vm/thinkit/assistent v0.1.2
-	github.com/mind-vm/thinkit/python v0.1.2
+	github.com/mind-vm/thinkit v0.1.3
+	github.com/mind-vm/thinkit/assistent v0.1.3
+	github.com/mind-vm/thinkit/python v0.1.3
 )
 
 require (
@@ -33,7 +33,7 @@ require (
 	github.com/jackc/puddle/v2 v2.2.4 // indirect
 	github.com/mfridman/interpolate v0.2.0 // indirect
 	github.com/mind-vm/goja v0.0.0-20261225082531-4cd37de490d8 // indirect
-	github.com/mind-vm/thinkit/python/adapters/thinkit v0.1.2 // indirect
+	github.com/mind-vm/thinkit/python/adapters/thinkit v0.1.3 // indirect
 	github.com/oasdiff/yaml v0.1.1 // indirect
 	github.com/oasdiff/yaml3 v0.0.14 // indirect
 	github.com/pressly/goose/v3 v3.30.2 // indirect
