@@ -26,6 +26,7 @@ is kept verbatim) and large data never appears in the context window twice.
 | here | the agent loop, its sandbox and packs | `github.com/mind-vm/thinkit` |
 | [`python`](python/README.md) | a sandboxed Python interpreter in pure Go (gpy), without dependencies. Its [adapter](python/adapters/thinkit/README.md) lets agents write Python instead of JavaScript | `…/python`, `…/python/adapters/thinkit` |
 | [`assistent`](assistent/README.md) | an AI assistant for your own application: agent, conversations in Postgres and a sidebar in React. Documentation and interface are in German | `…/assistent` |
+| [`memory`](memory/README.md) | a memory for agents across sessions and projects, as an engine for your own application. Storage is an interface, no dependencies | `…/memory` |
 | [`examples`](examples) | start here: [a Python script and an agent](examples/python/README.md), [an application with an assistant](examples/assistent-app/README.md), [blocks](examples/blocks), [the service](examples/serve) | partly their own |
 
 **Early stage.** The Python interpreter has had no independent security review.

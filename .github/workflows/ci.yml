@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [., ext/mcp, ext/s3, browser/chrome, python, python/adapters/thinkit, assistent, examples/python, examples/assistent-app, examples/blocks-tabler]
+        module: [., ext/mcp, ext/s3, browser/chrome, python, python/adapters/thinkit, assistent, memory, examples/python, examples/assistent-app, examples/blocks-tabler]
     services:
       postgres:
         image: postgres:18
