@@ -20,6 +20,9 @@ const (
 	// are inside too many others to mean anything.
 	insideWeight  = 0.5
 	insideMinimum = 4
+	// The same word with another ending ("Rechnungen" for "Rechnung") counts less
+	// too: the rule is a guess and now and then takes two words for one.
+	endingWeight = 0.5
 )
 
 func (words) Rank(ctx context.Context, _, text string, notes []Note) ([]Hit, error) {
@@ -82,10 +85,27 @@ func match(q string, words []string) float64 {
 			return 1
 		}
 		if len(q) >= insideMinimum && strings.Contains(w, q) {
-			best = insideWeight
+			best = max(best, insideWeight)
+		}
+		if sameStem(q, w) {
+			best = max(best, endingWeight)
 		}
 	}
 	return best
+}
+
+// sameStem guesses whether two words differ only in their ending: they share at
+// least four letters and two thirds of the longer one. That needs no word list and
+// works for German and English alike. Endings with a digit do not count, or
+// "uuidv4" would find "uuidv7".
+func sameStem(a, b string) bool {
+	x, y := []rune(a), []rune(b)
+	n := 0
+	for n < min(len(x), len(y)) && x[n] == y[n] {
+		n++
+	}
+	return n >= 4 && 3*n >= 2*max(len(x), len(y)) &&
+		!slices.ContainsFunc(x[n:], unicode.IsDigit) && !slices.ContainsFunc(y[n:], unicode.IsDigit)
 }
 
 var fold = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss")

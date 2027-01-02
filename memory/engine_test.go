@@ -308,6 +308,34 @@ func TestTimeMakesNotesStaleAndExpired(t *testing.T) {
 	}
 }
 
+func TestConfirmingAnInterimNoteExtendsIt(t *testing.T) {
+	e, c := engine()
+	open := add(t, e, memory.Draft{Title: "Migration is running", Kind: memory.Interim})
+	dated := add(t, e, memory.Draft{Title: "Freeze until the release", Kind: memory.Interim, ExpiresAt: c.t.Add(40 * day)})
+	for range 2 { // the second time from an already extended date
+		c.pass(20 * day)
+		if c.t.Before(dated.ExpiresAt) {
+			if _, err := e.Confirm(ctx, tenant, bob, dated.ID, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		n, err := e.Confirm(ctx, tenant, bob, open.ID, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := c.t.Add(30 * day); !n.ExpiresAt.Equal(want) {
+			t.Errorf("ExpiresAt = %v, want %v", n.ExpiresAt, want)
+		}
+	}
+	if got := status(t, e, dated.ID); got != memory.Retired {
+		t.Errorf("a date the author gave was moved: status %s", got)
+	}
+	c.pass(30 * day)
+	if got := status(t, e, open.ID); got != memory.Retired {
+		t.Errorf("status %s, want retired once nobody confirms any more", got)
+	}
+}
+
 func TestDeleteLeavesNoText(t *testing.T) {
 	store := memorymem.New()
 	e := memory.New(store, memory.Options{})
@@ -413,6 +441,26 @@ func TestFindRanks(t *testing.T) {
 			t.Errorf("%q finds %q, want %q", text, got, titles)
 		}
 	}
+}
+
+func TestFindSeesThroughWordEndings(t *testing.T) {
+	e, _ := engine()
+	for _, title := range []string{"Rechnung immer netto", "Der Vertrag liegt in der Ablage", "Deploy by hand", "Use uuidv7", "Content is cached"} {
+		add(t, e, memory.Draft{Title: title})
+	}
+	for text, titles := range map[string][]string{
+		"Rechnungen": {"Rechnung immer netto"},
+		"Verträge":   {"Der Vertrag liegt in der Ablage"},
+		"deploying":  {"Deploy by hand"},
+		"uuidv4":     {}, // another number is another thing
+		"contact":    {},
+	} {
+		if got := find(t, e, memory.Query{Text: text}); !slices.Equal(got, titles) {
+			t.Errorf("%q finds %q, want %q", text, got, titles)
+		}
+	}
+	add(t, e, memory.Draft{Title: "Rechnungen gehen an Anna"})
+	want(t, find(t, e, memory.Query{Text: "Rechnungen"}), "Rechnungen gehen an Anna", "Rechnung immer netto")
 }
 
 type ranker func([]memory.Note) []memory.Hit
