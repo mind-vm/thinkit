@@ -158,6 +158,7 @@ it bears on.
 | [0039](0039-the-engine-serves-its-own-editor-same-origin-token-in-session-storage.md) | The engine serves its own editor, same origin, token in session storage | Working | Medium |
 | [0040](0040-a-script-may-travel-as-the-argument-of-one-native-tool.md) | A script may travel as the argument of one native tool | Exploring | Low |
 | [0041](0041-a-run-may-write-its-scripts-in-another-language.md) | A run may write its scripts in another language | Exploring | Low |
+| [0042](0042-memory-is-an-engine-behind-a-store-interface.md) | Memory is an engine behind a store interface, in a module without dependencies | Exploring | Medium |
 
 ## Lineage
 
