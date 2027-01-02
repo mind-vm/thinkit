@@ -37,7 +37,7 @@ hits, err := notes.Find(ctx, tenant, memory.Query{Text: "postgres", Reach: memor
 
 - **Keeps duplicates out.** `Add` shows notes with a similar title before writing another.
 - **Corrects without hiding.** Text never changes. A new note supersedes old ones, which close and point to it.
-- **Ages.** A note unconfirmed for 180 days is `stale`, an `interim` one expires after 30. This happens on reading, no job has to run.
+- **Ages.** A note unconfirmed for 180 days is `stale`, an `interim` one expires after 30 unless confirmed. This happens on reading, no job has to run.
 - **Takes objections.** `Dispute`, `Confirm`, `Retire`, and `Flag` for an application that saw the evidence change.
 - **Deletes for real.** `Delete` removes all text and leaves an empty tombstone. `Purge` removes what has been closed for a year.
 - **Refuses well-known secret formats** in every text. It does not find all of them. `Options.Refuse` adds your own.
@@ -60,7 +60,7 @@ func TestContract(t *testing.T) {
 
 **Writing your own rows in the same transaction:** build the store on your open transaction and an `Engine` on that. Creating an `Engine` costs nothing. `Save` must then write all notes or none *within* that transaction, in SQL with a savepoint.
 
-**Searching:** `Find` loads the open and closed notes within reach and compares words in the process. That suits some thousands of short notes. To search by meaning, give `Options.Ranker` your own.
+**Searching:** `Find` loads the open and closed notes within reach and compares words in the process, whatever their ending ("invoices" finds "invoice"). That suits some thousands of short notes. To search by meaning, give `Options.Ranker` your own.
 
 ## Example
 

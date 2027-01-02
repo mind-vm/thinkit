@@ -207,7 +207,8 @@ func (e *Engine) replaced(ctx context.Context, tenant string, n Note, ids []stri
 }
 
 // Confirm records that a note is still true and makes it Active again. Settling
-// a dispute takes a reason; otherwise it may be empty.
+// a dispute takes a reason; otherwise it may be empty. An Interim note without a
+// date of its own holds for another Options.InterimFor.
 func (e *Engine) Confirm(ctx context.Context, tenant string, by Author, id, reason string) (Note, error) {
 	return e.change(ctx, tenant, by, id, reason, func(n *Note, reason string, now time.Time) error {
 		if n.Status == Disputed && reason == "" {
@@ -215,6 +216,12 @@ func (e *Engine) Confirm(ctx context.Context, tenant string, by Author, id, reas
 		}
 		n.Confirmations = slices.DeleteFunc(n.Confirmations, func(c Confirmation) bool { return c.By == by })
 		n.Confirmations = append(n.Confirmations, Confirmation{by, now})
+		// An interim note that still holds gets its time anew. A date the author gave
+		// stays: it says when the thing ends, not when to look again. The two are told
+		// apart by the distance, so after a change of InterimFor older notes just expire.
+		if n.Kind == Interim && n.ExpiresAt.Equal(n.CheckedAt.Add(e.o.InterimFor)) {
+			n.ExpiresAt = now.Add(e.o.InterimFor)
+		}
 		n.CheckedAt = now
 		n.Status = Active
 		return nil
